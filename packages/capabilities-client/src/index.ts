@@ -25,6 +25,8 @@ interface CacheEntry {
 
 const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 const cache = new Map<string, CacheEntry>();
+// Concurrent calls for one URL share a request, so many gated components cost one fetch.
+const inflight = new Map<string, Promise<Capabilities>>();
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -68,8 +70,16 @@ export function parseCapabilities(doc: unknown): Capabilities {
  * Fetches the OpenAPI document once per resolved URL and caches it by ETag.
  * On a network error or non-OK status, returns the last good value if cached.
  */
-export async function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promise<Capabilities> {
+export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promise<Capabilities> {
   const url = new URL(opts.path ?? "/api-docs/openapi.json", baseUrl).toString();
+  const pending = inflight.get(url);
+  if (pending) return pending;
+  const request = fetchCapabilities(url, opts).finally(() => inflight.delete(url));
+  inflight.set(url, request);
+  return request;
+}
+
+async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
   const last = cache.get(url);
   const headers: Record<string, string> = {};
   if (last?.etag) headers["If-None-Match"] = last.etag;
@@ -95,4 +105,5 @@ export async function loadCapabilities(baseUrl: string, opts: LoadOptions = {}):
 /** Empties the module cache. Intended for tests. */
 export function clearCapabilitiesCache(): void {
   cache.clear();
+  inflight.clear();
 }

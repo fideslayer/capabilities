@@ -46,6 +46,16 @@ describe("loadCapabilities", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://reuse.test/api-docs/openapi.json");
   });
 
+  it("shares one request between concurrent calls", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc));
+    const [a, b] = await Promise.all([
+      loadCapabilities("https://shared.test", { fetch: fetchMock }),
+      loadCapabilities("https://shared.test", { fetch: fetchMock }),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(a).toBe(b);
+  });
+
   it("keeps the last good value on a network error", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
