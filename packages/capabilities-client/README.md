@@ -24,7 +24,7 @@ caps.satisfies("2.4.0");          // info.version >= 2.4.0 (SemVer)
 
 Options: `path` (default `/api-docs/openapi.json`), `fetch`, and `signal`.
 
-The document loads once per URL. The package stores the ETag and sends `If-None-Match` on later calls.
+The package stores the ETag and sends `If-None-Match` on later calls, so an unchanged document costs a `304`. Concurrent calls for one URL share a request. A path prefix in the base URL is kept, such as `https://host/registry`.
 On `304 Not Modified` it reuses the cached document. On a network error or non-OK status it returns the last good document. With no cached document, it throws.
 
 ## React usage
