@@ -1,6 +1,6 @@
 # Rust crate: capabilities-manifest
 
-Status: planned. Not implemented.
+Status: implemented in 0.1.0 (unpublished).
 
 ## Purpose
 
@@ -11,23 +11,29 @@ It can also set `info.version` from the service package version.
 The crate does not read service code.
 The service does not depend on the crate's internals.
 
-## Planned API
+## API
 
-The crate exposes one type: `Capabilities`.
-It implements the `utoipa` `Modify` trait.
+The crate exposes one type, `Capabilities`, and one function, `is_valid_name`.
+`Capabilities` implements the `utoipa` `Modify` trait.
 
-Options:
+- `Capabilities::new(names: &'static [&'static str])`: const fn. Behavior-only names for `x-capabilities`.
+- `.with_version(version: &'static str)`: const fn. Sets `info.version`.
+- `is_valid_name(&str) -> bool`: true for lowercase words joined by single hyphens.
 
-- `capabilities`: a list of behavior-only names for `x-capabilities`.
-- `set_version`: when true, set `info.version` from `CARGO_PKG_VERSION`.
+The modifier writes names sorted and deduplicated.
+It debug-asserts that each name is valid.
 
 ## Service wiring
 
-The service adds one line to its OpenAPI derive:
+The service declares a static and adds one line to its OpenAPI derive.
+The service passes `env!("CARGO_PKG_VERSION")`, so the version is the service version:
 
 ```rust
+static CAPS: Capabilities =
+    Capabilities::new(&["scoped-token"]).with_version(env!("CARGO_PKG_VERSION"));
+
 #[derive(OpenApi)]
-#[openapi(modifiers(&Capabilities))]
+#[openapi(modifiers(&CAPS))]
 struct ApiDoc;
 ```
 
