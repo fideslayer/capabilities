@@ -29,3 +29,5 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # Builds the packaged crate alone, without dev-dependency features.
+      - run: cargo publish --dry-run -p capabilities-manifest
