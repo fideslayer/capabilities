@@ -76,8 +76,9 @@ export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): s
 }
 
 /**
- * Fetches the OpenAPI document and caches it by ETag; later calls revalidate with `If-None-Match`.
- * On a network error or non-OK status, returns the last good value if cached.
+ * Fetches the OpenAPI document under `baseUrl`. Stores the ETag and sends it as `If-None-Match`.
+ * `304` reuses the cached document. A network error or non-OK status returns the last good value; with none cached, it throws.
+ * Concurrent plain calls for one URL share one request; calls with `fetch` or `signal` never share.
  */
 export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promise<Capabilities> {
   const url = documentUrl(baseUrl, opts.path);

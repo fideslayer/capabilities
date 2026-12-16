@@ -27,14 +27,6 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 
-## Fetch and cache
-
-- The core fetches the service OpenAPI document under the base URL, keeping any path prefix.
-- Concurrent calls without their own `fetch` or `signal` share one request.
-- The core sends the stored ETag as `If-None-Match` on later requests.
-- On `304 Not Modified`, the core reuses the cached document.
-- On a network error or non-OK status, the core returns the last good document. With none cached, it throws.
-
 ## React adapter
 
 Import from `capabilities-client/react`:
