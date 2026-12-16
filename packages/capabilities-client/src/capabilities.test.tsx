@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { clearCapabilitiesCache, loadCapabilities, parseCapabilities } from "./index.js";
+import { clearCapabilitiesCache, documentUrl, loadCapabilities, parseCapabilities } from "./index.js";
 import { RequiresCapability, useCapabilities } from "./react.js";
 
 const doc = {
@@ -46,14 +46,30 @@ describe("loadCapabilities", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://reuse.test/api-docs/openapi.json");
   });
 
-  it("shares one request between concurrent calls", async () => {
+  it("shares one request between concurrent plain calls", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc));
+    vi.stubGlobal("fetch", fetchMock);
     const [a, b] = await Promise.all([
-      loadCapabilities("https://shared.test", { fetch: fetchMock }),
-      loadCapabilities("https://shared.test", { fetch: fetchMock }),
+      loadCapabilities("https://shared.test"),
+      loadCapabilities("https://shared.test"),
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(a).toBe(b);
+  });
+
+  it("does not let one caller's abort reject another caller", async () => {
+    const fetchMock = vi.fn<typeof fetch>((_url, init) =>
+      init?.signal?.aborted ? Promise.reject(new DOMException("aborted", "AbortError")) : Promise.resolve(jsonResponse(doc)),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    controller.abort();
+    const [aborted, plain] = await Promise.allSettled([
+      loadCapabilities("https://abort.test", { signal: controller.signal }),
+      loadCapabilities("https://abort.test"),
+    ]);
+    expect(aborted.status).toBe("rejected");
+    expect(plain.status).toBe("fulfilled");
   });
 
   it("keeps the last good value on a network error", async () => {
@@ -83,6 +99,14 @@ describe("loadCapabilities", () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("down", { status: 503 }));
 
     await expect(loadCapabilities("https://empty.test", { fetch: fetchMock })).rejects.toThrow("HTTP 503");
+  });
+});
+
+describe("documentUrl", () => {
+  it("keeps the base path prefix", () => {
+    expect(documentUrl("https://host.test/registry")).toBe("https://host.test/registry/api-docs/openapi.json");
+    expect(documentUrl("https://host.test/registry/", "/spec.json")).toBe("https://host.test/registry/spec.json");
+    expect(documentUrl("https://host.test")).toBe("https://host.test/api-docs/openapi.json");
   });
 });
 

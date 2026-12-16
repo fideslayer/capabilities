@@ -24,8 +24,6 @@ caps.satisfies("2.4.0");          // info.version >= 2.4.0 (SemVer)
 
 Options: `path` (default `/api-docs/openapi.json`), `fetch`, and `signal`.
 
-The document loads once per URL. The package stores the ETag and sends `If-None-Match` on later calls.
-On `304 Not Modified` it reuses the cached document. On a network error or non-OK status it returns the last good document. With no cached document, it throws.
 
 ## React usage
 

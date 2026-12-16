@@ -67,11 +67,23 @@ export function parseCapabilities(doc: unknown): Capabilities {
 }
 
 /**
- * Fetches the OpenAPI document once per resolved URL and caches it by ETag.
- * On a network error or non-OK status, returns the last good value if cached.
+ * Resolves the document path under `baseUrl`, keeping any path prefix:
+ * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
+ */
+export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
+  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  return new URL(path.replace(/^\/+/, ""), base).toString();
+}
+
+/**
+ * Fetches the OpenAPI document under `baseUrl`. Stores the ETag and sends it as `If-None-Match`.
+ * `304` reuses the cached document. A network error or non-OK status returns the last good value; with none cached, it throws.
+ * Concurrent plain calls for one URL share one request; calls with `fetch` or `signal` never share.
  */
 export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promise<Capabilities> {
-  const url = new URL(opts.path ?? "/api-docs/openapi.json", baseUrl).toString();
+  const url = documentUrl(baseUrl, opts.path);
+  // Share only plain calls: a caller's own fetch or signal must not affect other callers.
+  if (opts.fetch || opts.signal) return fetchCapabilities(url, opts);
   const pending = inflight.get(url);
   if (pending) return pending;
   const request = fetchCapabilities(url, opts).finally(() => inflight.delete(url));
