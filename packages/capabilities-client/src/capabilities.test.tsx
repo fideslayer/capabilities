@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { clearCapabilitiesCache, loadCapabilities, parseCapabilities } from "./index.js";
+import { RequiresCapability, useCapabilities } from "./react.js";
+
+const doc = {
+  openapi: "3.1.0",
+  info: { title: "Example", version: "2.4.0" },
+  paths: {
+    "/flows": { get: { operationId: "listFlows" } },
+    "/flows/{id}": { delete: { operationId: "deleteFlow" } },
+  },
+  "x-capabilities": ["bulk-export", 42],
+};
+
+const jsonResponse = (body: unknown, etag?: string) =>
+  new Response(JSON.stringify(body), { status: 200, headers: etag ? { ETag: etag } : {} });
+
+const notModified = () => new Response(null, { status: 304 });
+
+const BASE = "https://svc.test";
+
+beforeEach(() => {
+  clearCapabilitiesCache();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("loadCapabilities", () => {
+  it("reuses the cached document on 304 and sends If-None-Match", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(doc, '"v1"'))
+      .mockResolvedValueOnce(notModified());
+
+    const first = await loadCapabilities("https://reuse.test", { fetch: fetchMock });
+    const second = await loadCapabilities("https://reuse.test", { fetch: fetchMock });
+
+    expect(second).toBe(first);
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({});
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ "If-None-Match": '"v1"' });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://reuse.test/api-docs/openapi.json");
+  });
+
+  it("shares one request between concurrent calls", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc));
+    const [a, b] = await Promise.all([
+      loadCapabilities("https://shared.test", { fetch: fetchMock }),
+      loadCapabilities("https://shared.test", { fetch: fetchMock }),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(a).toBe(b);
+  });
+
+  it("keeps the last good value on a network error", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(doc, '"v1"'))
+      .mockRejectedValueOnce(new TypeError("offline"));
+
+    const first = await loadCapabilities("https://offline.test", { fetch: fetchMock });
+    const second = await loadCapabilities("https://offline.test", { fetch: fetchMock });
+
+    expect(second).toBe(first);
+    expect(second.has("listFlows")).toBe(true);
+  });
+
+  it("keeps the last good value on a non-OK status", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(doc, '"v1"'))
+      .mockResolvedValueOnce(new Response("down", { status: 503 }));
+
+    const first = await loadCapabilities("https://503.test", { fetch: fetchMock });
+    expect(await loadCapabilities("https://503.test", { fetch: fetchMock })).toBe(first);
+  });
+
+  it("throws with the status when nothing is cached", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("down", { status: 503 }));
+
+    await expect(loadCapabilities("https://empty.test", { fetch: fetchMock })).rejects.toThrow("HTTP 503");
+  });
+});
+
+describe("parseCapabilities", () => {
+  it("collects operationIds and string x-capabilities only", () => {
+    const caps = parseCapabilities(doc);
+
+    expect(caps.version).toBe("2.4.0");
+    expect(caps.has("listFlows")).toBe(true);
+    expect(caps.has("deleteFlow")).toBe(true);
+    expect(caps.has("missing")).toBe(false);
+    expect(caps.hasCapability("bulk-export")).toBe(true);
+    expect(caps.hasCapability("42")).toBe(false);
+  });
+
+  it("returns false for satisfies when the version is missing or invalid", () => {
+    expect(parseCapabilities({}).version).toBeUndefined();
+    expect(parseCapabilities({}).satisfies("1.0.0")).toBe(false);
+    expect(parseCapabilities({ info: { version: "not-semver" } }).satisfies("1.0.0")).toBe(false);
+    expect(parseCapabilities(null).has("anything")).toBe(false);
+  });
+
+  it("compares versions by SemVer", () => {
+    const caps = parseCapabilities(doc);
+
+    expect(caps.satisfies("2.3.9")).toBe(true);
+    expect(caps.satisfies("2.4.0")).toBe(true);
+    expect(caps.satisfies("2.4.1")).toBe(false);
+    expect(caps.satisfies("bogus")).toBe(false);
+  });
+});
+
+describe("react adapter", () => {
+  it("useCapabilities reports loading, then the capabilities", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc)));
+
+    const { result } = renderHook(() => useCapabilities(BASE));
+    expect(result.current.loading).toBe(true);
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.capabilities?.hasCapability("bulk-export")).toBe(true);
+    expect(result.current.error).toBeUndefined();
+  });
+
+  it("renders children when the capability exists", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc)));
+
+    render(
+      <RequiresCapability baseUrl={BASE} cap="bulk-export" operation="listFlows" minVersion="2.0.0" fallback={<p>fallback</p>}>
+        <p>child</p>
+      </RequiresCapability>,
+    );
+
+    expect(screen.getByText("fallback")).toBeTruthy();
+    expect(await screen.findByText("child")).toBeTruthy();
+    expect(screen.queryByText("fallback")).toBeNull();
+  });
+
+  it("renders fallback when one requirement is missing", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc)));
+
+    render(
+      <RequiresCapability baseUrl={BASE} cap="bulk-export" minVersion="3.0.0" fallback={<p>fallback</p>}>
+        <p>child</p>
+      </RequiresCapability>,
+    );
+
+    expect(await screen.findByText("fallback")).toBeTruthy();
+    expect(screen.queryByText("child")).toBeNull();
+  });
+
+  it("renders fallback when loading fails", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline")));
+
+    render(
+      <RequiresCapability baseUrl="https://fail.test" cap="bulk-export" fallback={<p>fallback</p>}>
+        <p>child</p>
+      </RequiresCapability>,
+    );
+
+    await waitFor(() => expect(screen.getByText("fallback")).toBeTruthy());
+    expect(screen.queryByText("child")).toBeNull();
+  });
+});
