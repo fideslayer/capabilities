@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { loadCapabilities, type Capabilities } from "./index.js";
+import { cachedCapabilities, loadCapabilities, type Capabilities } from "./index.js";
 
 export interface CapabilitiesState {
   capabilities: Capabilities | undefined;
@@ -9,15 +9,19 @@ export interface CapabilitiesState {
 
 /** Loads the capabilities of `baseUrl`. Ignores results after unmount or a `baseUrl` change. */
 export function useCapabilities(baseUrl: string): CapabilitiesState {
-  const [state, setState] = useState<CapabilitiesState>({
-    capabilities: undefined,
-    error: undefined,
-    loading: true,
+  const [state, setState] = useState<CapabilitiesState>(() => {
+    const cached = cachedCapabilities(baseUrl);
+    return cached
+      ? { capabilities: cached, error: undefined, loading: false }
+      : { capabilities: undefined, error: undefined, loading: true };
   });
 
   useEffect(() => {
     let active = true;
-    setState({ capabilities: undefined, error: undefined, loading: true });
+    const cached = cachedCapabilities(baseUrl);
+    setState(cached
+      ? { capabilities: cached, error: undefined, loading: false }
+      : { capabilities: undefined, error: undefined, loading: true });
     loadCapabilities(baseUrl).then(
       (capabilities) => {
         if (active) setState({ capabilities, error: undefined, loading: false });
