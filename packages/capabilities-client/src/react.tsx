@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { loadCapabilities, type Capabilities } from "./index.js";
+import { cachedCapabilities, loadCapabilities, type Capabilities } from "./index.js";
 
 export interface CapabilitiesState {
   capabilities: Capabilities | undefined;
@@ -7,17 +7,19 @@ export interface CapabilitiesState {
   loading: boolean;
 }
 
+// Starts from the cached value, so a remount does not show loading again.
+const initialState = (baseUrl: string): CapabilitiesState => {
+  const capabilities = cachedCapabilities(baseUrl);
+  return { capabilities, error: undefined, loading: capabilities === undefined };
+};
+
 /** Loads the capabilities of `baseUrl`. Ignores results after unmount or a `baseUrl` change. */
 export function useCapabilities(baseUrl: string): CapabilitiesState {
-  const [state, setState] = useState<CapabilitiesState>({
-    capabilities: undefined,
-    error: undefined,
-    loading: true,
-  });
+  const [state, setState] = useState<CapabilitiesState>(() => initialState(baseUrl));
 
   useEffect(() => {
     let active = true;
-    setState({ capabilities: undefined, error: undefined, loading: true });
+    setState(initialState(baseUrl));
     loadCapabilities(baseUrl).then(
       (capabilities) => {
         if (active) setState({ capabilities, error: undefined, loading: false });
