@@ -18,10 +18,12 @@ The crate exposes one type, `Capabilities`, and one function, `is_valid_name`.
 
 - `Capabilities::new(names: &'static [&'static str])`: const fn. Behavior-only names for `x-capabilities`.
 - `.with_version(version: &'static str)`: const fn. Sets `info.version`.
-- `is_valid_name(&str) -> bool`: true for lowercase words joined by single hyphens.
+- `is_valid_name(&str) -> bool`: true for lowercase letters and digits in words joined by single hyphens.
 
 The modifier writes names sorted and deduplicated.
-It debug-asserts that each name is valid.
+It replaces any existing `x-capabilities`.
+It asserts in every build that each name is valid and the version is SemVer.
+A failed assert panics when the document is built.
 
 ## Service wiring
 
