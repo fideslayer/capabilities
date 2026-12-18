@@ -60,7 +60,7 @@ sequenceDiagram
 
 ## Rules
 
-- A capability name is lowercase words, digits and hyphens, with words joined by single hyphens. Example: `v2-export`.
+- A capability name is lowercase letters and digits in words joined by single hyphens. Example: `v2-export`.
 - An `operationId` is never reused for a different behavior.
 - A capability name is never reused for a different behavior.
 - A service removes a capability only in a new major version.

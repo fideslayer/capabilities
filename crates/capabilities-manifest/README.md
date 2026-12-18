@@ -27,8 +27,9 @@ static CAPS: Capabilities =
 #[derive(OpenApi)]
 #[openapi(modifiers(&CAPS))]
 struct ApiDoc;
+# assert_eq!(ApiDoc::openapi().info.version, env!("CARGO_PKG_VERSION"));
 ```
 
 Call `env!` in the service crate, so the version is the service version.
 
-See [docs/contract.md](../../docs/contract.md) for the document contract.
+See [docs/contract.md](https://github.com/fideslayer/capabilities/blob/main/docs/contract.md) for the document contract.

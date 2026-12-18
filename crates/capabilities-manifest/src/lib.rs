@@ -5,6 +5,14 @@ use utoipa::openapi::OpenApi;
 use utoipa::Modify;
 
 /// Capability names and version written into an OpenAPI document.
+///
+/// Implements `utoipa::Modify`. The modifier writes `x-capabilities` with the names
+/// sorted and deduplicated, and replaces any existing `x-capabilities`.
+/// If a version is set, it also writes `info.version`.
+///
+/// The modifier asserts in every build, not only in debug builds, that each name passes
+/// [`is_valid_name`] and that the version is SemVer. A failed assert panics when the
+/// document is built, so build the document once at startup.
 pub struct Capabilities {
     names: &'static [&'static str],
     version: Option<&'static str>,
@@ -12,6 +20,7 @@ pub struct Capabilities {
 
 impl Capabilities {
     /// Creates capabilities that list the given behavior-only names.
+    /// Building the document panics if a name fails [`is_valid_name`].
     pub const fn new(names: &'static [&'static str]) -> Self {
         Self {
             names,
@@ -19,7 +28,8 @@ impl Capabilities {
         }
     }
 
-    /// Sets `info.version` to the given SemVer string. Building the document panics if it is not SemVer.
+    /// Sets `info.version` to the given SemVer string, for example `env!("CARGO_PKG_VERSION")`.
+    /// Building the document panics if the string is not SemVer.
     pub const fn with_version(mut self, version: &'static str) -> Self {
         self.version = Some(version);
         self
