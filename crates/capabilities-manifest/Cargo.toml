@@ -10,6 +10,7 @@ readme = "README.md"
 [dependencies]
 # utoipa does not build without its default `macros` feature.
 utoipa = "5"
+semver = "1"
 
 [dev-dependencies]
 serde_json = "1"

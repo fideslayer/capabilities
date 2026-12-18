@@ -1,28 +1,18 @@
-//! Adds `x-capabilities` and `info.version` to a utoipa OpenAPI document.
-//!
-//! Use it as a `utoipa` modifier. Set the version in the service crate,
-//! so `env!` reads the service package version:
-//!
-//! ```
-//! use capabilities_manifest::Capabilities;
-//! use utoipa::OpenApi;
-//!
-//! static CAPS: Capabilities =
-//!     Capabilities::new(&["scoped-token"]).with_version(env!("CARGO_PKG_VERSION"));
-//!
-//! #[derive(OpenApi)]
-//! #[openapi(modifiers(&CAPS))]
-//! struct ApiDoc;
-//!
-//! let doc = ApiDoc::openapi();
-//! assert_eq!(doc.info.version, env!("CARGO_PKG_VERSION"));
-//! ```
+#![doc = include_str!("../README.md")]
 
 use utoipa::openapi::extensions::{Extensions, ExtensionsBuilder};
 use utoipa::openapi::OpenApi;
 use utoipa::Modify;
 
 /// Capability names and version written into an OpenAPI document.
+///
+/// Implements `utoipa::Modify`. The modifier writes `x-capabilities` with the names
+/// sorted and deduplicated, and replaces any existing `x-capabilities`.
+/// If a version is set, it also writes `info.version`.
+///
+/// The modifier asserts in every build, not only in debug builds, that each name passes
+/// [`is_valid_name`] and that the version is SemVer. A failed assert panics when the
+/// document is built, so build the document once at startup.
 pub struct Capabilities {
     names: &'static [&'static str],
     version: Option<&'static str>,
@@ -30,6 +20,7 @@ pub struct Capabilities {
 
 impl Capabilities {
     /// Creates capabilities that list the given behavior-only names.
+    /// Building the document panics if a name fails [`is_valid_name`].
     pub const fn new(names: &'static [&'static str]) -> Self {
         Self {
             names,
@@ -37,14 +28,15 @@ impl Capabilities {
         }
     }
 
-    /// Sets `info.version` to the given SemVer string.
+    /// Sets `info.version` to the given SemVer string, for example `env!("CARGO_PKG_VERSION")`.
+    /// Building the document panics if the string is not SemVer.
     pub const fn with_version(mut self, version: &'static str) -> Self {
         self.version = Some(version);
         self
     }
 }
 
-/// Returns true for lowercase words joined by single hyphens, such as `scoped-token`.
+/// Returns true for lowercase letters and digits in words joined by single hyphens, such as `scoped-token` or `v2-export`.
 pub fn is_valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.split('-').all(|word| {
@@ -57,12 +49,16 @@ pub fn is_valid_name(name: &str) -> bool {
 
 impl Modify for Capabilities {
     fn modify(&self, openapi: &mut OpenApi) {
-        debug_assert!(
+        assert!(
             self.names.iter().all(|name| is_valid_name(name)),
             "invalid capability name in {:?}",
             self.names
         );
         if let Some(version) = self.version {
+            assert!(
+                semver::Version::parse(version).is_ok(),
+                "invalid SemVer version {version:?}"
+            );
             openapi.info.version = version.to_owned();
         }
         let mut names = self.names.to_vec();
@@ -109,5 +105,27 @@ mod tests {
         for bad in ["", "-x", "x-", "a--b", "Scoped", "a_b", "a b"] {
             assert!(!is_valid_name(bad), "{bad:?} must be invalid");
         }
+    }
+
+    #[test]
+    fn replaces_existing_x_capabilities() {
+        let mut doc = ApiDoc::openapi();
+        Capabilities::new(&["new-name"]).modify(&mut doc);
+        let json: serde_json::Value = serde_json::from_str(&doc.to_json().unwrap()).unwrap();
+        assert_eq!(json["x-capabilities"], serde_json::json!(["new-name"]));
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid capability name")]
+    fn panics_on_invalid_name() {
+        Capabilities::new(&["Bad_Name"]).modify(&mut ApiDoc::openapi());
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid SemVer version")]
+    fn panics_on_invalid_version() {
+        Capabilities::new(&[])
+            .with_version("2.4")
+            .modify(&mut ApiDoc::openapi());
     }
 }

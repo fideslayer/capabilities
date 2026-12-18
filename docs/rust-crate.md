@@ -13,15 +13,8 @@ The service does not depend on the crate's internals.
 
 ## API
 
-The crate exposes one type, `Capabilities`, and one function, `is_valid_name`.
-`Capabilities` implements the `utoipa` `Modify` trait.
-
-- `Capabilities::new(names: &'static [&'static str])`: const fn. Behavior-only names for `x-capabilities`.
-- `.with_version(version: &'static str)`: const fn. Sets `info.version`.
-- `is_valid_name(&str) -> bool`: true for lowercase words joined by single hyphens.
-
-The modifier writes names sorted and deduplicated.
-It debug-asserts that each name is valid.
+The crate exposes `Capabilities`, which implements the `utoipa` `Modify` trait, and `is_valid_name`.
+The rustdoc of the crate is the reference for the exact behavior, including checks and panics.
 
 ## Service wiring
 
@@ -36,6 +29,9 @@ static CAPS: Capabilities =
 #[openapi(modifiers(&CAPS))]
 struct ApiDoc;
 ```
+
+Build the document once at startup, not per request.
+A wrong name or version then fails at startup.
 
 ## Scope
 
