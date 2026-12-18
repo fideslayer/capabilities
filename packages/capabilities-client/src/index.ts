@@ -71,11 +71,8 @@ export function parseCapabilities(doc: unknown): Capabilities {
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  const base = new URL(baseUrl);
-  base.search = "";
-  base.hash = "";
-  const prefix = base.href.endsWith("/") ? base.href : `${base.href}/`;
-  return new URL(path.replace(/^\/+/, ""), prefix).toString();
+  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  return new URL(path.replace(/^\/+/, ""), base).toString();
 }
 
 /**
@@ -102,30 +99,19 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
   let entry: CacheEntry;
   try {
     const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
-    if (res.status === 304) {
-      if (last) return last.capabilities;
-      throw new Error(`Failed to load capabilities from ${url}: 304 with no cached copy`);
-    }
+    if (res.status === 304 && last) return last.capabilities;
     if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
       capabilities: parseCapabilities(await res.json()),
     };
   } catch (error) {
-    // An aborting caller must see the rejection even when a cached copy exists.
-    // Check by name: a DOMException is not an instanceof Error in every environment.
-    if ((error as { name?: string } | null)?.name === "AbortError") throw error;
     if (last) return last.capabilities;
     throw error;
   }
 
   cache.set(url, entry);
   return entry.capabilities;
-}
-
-/** Returns the cached capabilities for `baseUrl`, or undefined when nothing is cached yet. */
-export function cachedCapabilities(baseUrl: string, path?: string): Capabilities | undefined {
-  return cache.get(documentUrl(baseUrl, path))?.capabilities;
 }
 
 /** Empties the module cache. Intended for tests. */

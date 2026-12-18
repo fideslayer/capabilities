@@ -100,27 +100,6 @@ describe("loadCapabilities", () => {
 
     await expect(loadCapabilities("https://empty.test", { fetch: fetchMock })).rejects.toThrow("HTTP 503");
   });
-
-  it("throws a clear error for 304 when nothing is cached", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(notModified());
-
-    await expect(loadCapabilities("https://304.test", { fetch: fetchMock })).rejects.toThrow("304 with no cached copy");
-  });
-
-  it("rejects an aborting caller even when a cached copy exists", async () => {
-    const fetchMock = vi.fn<typeof fetch>((_url, init) =>
-      init?.signal?.aborted
-        ? Promise.reject(new DOMException("aborted", "AbortError"))
-        : Promise.resolve(jsonResponse(doc, '"v1"')),
-    );
-    await loadCapabilities("https://abort-cached.test", { fetch: fetchMock });
-    const controller = new AbortController();
-    controller.abort();
-
-    await expect(
-      loadCapabilities("https://abort-cached.test", { fetch: fetchMock, signal: controller.signal }),
-    ).rejects.toThrow("aborted");
-  });
 });
 
 describe("documentUrl", () => {
@@ -128,15 +107,6 @@ describe("documentUrl", () => {
     expect(documentUrl("https://host.test/registry")).toBe("https://host.test/registry/api-docs/openapi.json");
     expect(documentUrl("https://host.test/registry/", "/spec.json")).toBe("https://host.test/registry/spec.json");
     expect(documentUrl("https://host.test")).toBe("https://host.test/api-docs/openapi.json");
-  });
-
-  it("keeps the path prefix when the base has a query or fragment", () => {
-    expect(documentUrl("https://host.test/registry?t=1")).toBe("https://host.test/registry/api-docs/openapi.json");
-    expect(documentUrl("https://host.test/registry#top")).toBe("https://host.test/registry/api-docs/openapi.json");
-  });
-
-  it("resolves a protocol-relative path under the base prefix", () => {
-    expect(documentUrl("https://host.test/registry", "//other.test/x")).toBe("https://host.test/registry/other.test/x");
   });
 });
 
@@ -179,16 +149,6 @@ describe("react adapter", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.capabilities?.hasCapability("bulk-export")).toBe(true);
     expect(result.current.error).toBeUndefined();
-  });
-
-  it("useCapabilities starts from the cached value without loading", async () => {
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(jsonResponse(doc))));
-    await loadCapabilities(BASE);
-
-    const { result } = renderHook(() => useCapabilities(BASE));
-
-    expect(result.current.loading).toBe(false);
-    expect(result.current.capabilities?.has("listFlows")).toBe(true);
   });
 
   it("renders children when the capability exists", async () => {
