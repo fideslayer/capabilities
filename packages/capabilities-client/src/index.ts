@@ -69,15 +69,25 @@ export function parseCapabilities(doc: unknown): Capabilities {
 /**
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
+ * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const base = new URL(baseUrl);
+  base.search = "";
+  base.hash = "";
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
   return new URL(path.replace(/^\/+/, ""), base).toString();
+}
+
+/** Returns the cached capabilities of `baseUrl`, or undefined. No I/O. */
+export function cachedCapabilities(baseUrl: string): Capabilities | undefined {
+  return cache.get(documentUrl(baseUrl))?.capabilities;
 }
 
 /**
  * Fetches the OpenAPI document under `baseUrl`. Stores the ETag and sends it as `If-None-Match`.
  * `304` reuses the cached document. A network error or non-OK status returns the last good value; with none cached, it throws.
+ * An aborted `signal` rejects, even when a cached value exists.
  * Concurrent plain calls for one URL share one request; calls with `fetch` or `signal` never share.
  */
 export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promise<Capabilities> {
@@ -100,13 +110,14 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
   try {
     const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
     if (res.status === 304 && last) return last.capabilities;
+    if (res.status === 304) throw new Error(`Failed to load capabilities from ${url}: 304 with no cached copy`);
     if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
       capabilities: parseCapabilities(await res.json()),
     };
   } catch (error) {
-    if (last) return last.capabilities;
+    if (last && !opts.signal?.aborted) return last.capabilities;
     throw error;
   }
 
