@@ -22,10 +22,12 @@ caps.hasCapability(name: string): boolean;     // a name in x-capabilities exist
 caps.satisfies(minVersion: string): boolean;   // info.version >= minVersion (SemVer); false when either is invalid
 
 parseCapabilities(doc: unknown): Capabilities; // pure, no I/O
+cachedCapabilities(baseUrl: string): Capabilities | undefined; // cached value, no I/O
 clearCapabilitiesCache(): void;                // empties the cache (tests)
 ```
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
+Passing `fetch` or `signal` turns off request sharing for that call.
 
 ## React adapter
 
@@ -39,7 +41,7 @@ const { capabilities, error, loading } = useCapabilities(baseUrl);
 </RequiresCapability>
 ```
 
-- `useCapabilities(baseUrl)` returns `{ capabilities, error, loading }`. It ignores results after unmount or a `baseUrl` change.
+- `useCapabilities(baseUrl)` returns `{ capabilities, error, loading }`. It starts from the cached value, so `loading` is false on mount when a copy is cached. It ignores results after unmount or a `baseUrl` change.
 - `<RequiresCapability>` accepts `cap`, `operation`, and `minVersion`. It renders children only when all given requirements are met.
 - Otherwise, and while loading, it renders the `fallback` prop (default `null`).
 - The package provides no visual styles.
