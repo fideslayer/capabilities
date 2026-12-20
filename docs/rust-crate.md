@@ -41,5 +41,7 @@ A wrong name or version then fails at startup.
 
 ## Release
 
+The owner registers the trusted publisher on crates.io once, before the first tag: repository `fideslayer/capabilities`, workflow `release.yml`.
+
 1. Bump `version` in `crates/capabilities-manifest/Cargo.toml`. Merge it to `main`.
 2. Push tag `v<version>`. The `release` workflow checks the tag, then publishes the crate.
