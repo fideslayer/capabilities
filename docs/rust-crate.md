@@ -38,3 +38,10 @@ A wrong name or version then fails at startup.
 - The crate covers only document generation.
 - The crate does not serve any route. Serving is up to the service.
 - The optional `/.well-known/capabilities` document is a later step. See the README.
+
+## Release
+
+The owner registers the trusted publisher on crates.io once, before the first tag: repository `fideslayer/capabilities`, workflow `release.yml`.
+
+1. Bump `version` in `crates/capabilities-manifest/Cargo.toml`. Merge it to `main`.
+2. Push tag `v<version>`. The `release` workflow checks the tag, then publishes the crate.

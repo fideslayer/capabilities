@@ -1,0 +1,37 @@
+name: release
+
+# Publishes capabilities-manifest to crates.io with trusted publishing (OIDC). No token is stored.
+# The owner registers this workflow as the trusted publisher before the first tag.
+# To release: bump `version` in crates/capabilities-manifest/Cargo.toml, merge, then push tag `v<version>`.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      # Full history, so the tagged commit can be checked against main.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Org policy allows only actions/* and friends, so install the toolchain with rustup.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Tag matches crate version
+        run: test "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "capabilities-manifest") | .version')" = "$GITHUB_REF_NAME"
+      # Local stand-in for the publish: the packaged crate must build before any token is requested.
+      - run: cargo publish --dry-run --locked -p capabilities-manifest
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - run: cargo publish --locked -p capabilities-manifest
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
