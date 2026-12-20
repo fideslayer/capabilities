@@ -28,6 +28,8 @@ jobs:
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Tag matches crate version
         run: test "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "capabilities-manifest") | .version')" = "$GITHUB_REF_NAME"
+      # Local stand-in for the publish: the packaged crate must build before any token is requested.
+      - run: cargo publish --dry-run --locked -p capabilities-manifest
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
       - run: cargo publish --locked -p capabilities-manifest
