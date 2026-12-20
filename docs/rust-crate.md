@@ -1,6 +1,6 @@
 # Rust crate: capabilities-manifest
 
-Status: implemented in 0.1.0 (unpublished).
+Status: implemented in 0.2.0 (unpublished). It uses utoipa 6.
 
 ## Purpose
 
