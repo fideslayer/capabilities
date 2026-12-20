@@ -10,7 +10,7 @@ The crate only writes document data. It serves no route.
 
 ```toml
 [dependencies]
-capabilities-manifest = "0.1"
+capabilities-manifest = "0.2"
 ```
 
 The crate is not published yet. Use a git or path dependency until it is.
