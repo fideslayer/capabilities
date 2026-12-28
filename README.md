@@ -2,7 +2,7 @@
 
 Capability discovery for OpenAPI services.
 
-Status: design only. Nothing here is implemented yet.
+Status: both packages are implemented. The Rust crate is published. The npm package is not published yet.
 
 ## What it solves
 
@@ -18,23 +18,22 @@ The contract uses the service's existing OpenAPI document. It adds no extra rout
 - `capabilities-manifest` (Rust crate). Adds capability data to a service's OpenAPI document.
 - `capabilities-client` (npm package). Reads that document and answers capability questions in a client.
 
-Both packages are planned. Neither is published.
+`capabilities-manifest` is on [crates.io](https://crates.io/crates/capabilities-manifest). `capabilities-client` is not on npm yet.
 
-## Usage sketch: service (Rust)
-
-Planned API. Not implemented.
+## Usage: service (Rust)
 
 ```rust
+static CAPS: Capabilities =
+    Capabilities::new(&["bulk-export"]).with_version(env!("CARGO_PKG_VERSION"));
+
 #[derive(OpenApi)]
-#[openapi(modifiers(&Capabilities))]
+#[openapi(modifiers(&CAPS))]
 struct ApiDoc;
 ```
 
 The crate sets `info.version` and `x-capabilities` on the generated document.
 
-## Usage sketch: client (TypeScript)
-
-Planned API. Not implemented.
+## Usage: client (TypeScript)
 
 ```ts
 const caps = await loadCapabilities("https://service.example.com");
@@ -46,8 +45,8 @@ caps.satisfies("2.4.0");        // SemVer check
 ## Documents
 
 - [Contract](docs/contract.md). The OpenAPI fields and the client flow.
-- [Rust crate](docs/rust-crate.md). Planned API and service wiring.
-- [npm package](docs/npm-package.md). Planned API, caching and React adapter.
+- [Rust crate](docs/rust-crate.md). API and service wiring.
+- [npm package](docs/npm-package.md). API, caching and React adapter.
 - [Compatibility rules](docs/compatibility-rules.md). Versioning and support windows.
 
 ## License
