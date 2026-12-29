@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { documentUrl, loadCapabilities } from "./index.js";
 import { InvalidCapabilitiesDocument } from "./errors.js";
 import { parseCapabilities } from "./parse.js";
-import { doc, jsonResponse } from "./fixtures.test.helpers.js";
+import { doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
 
 describe("documentUrl", () => {
   it("keeps the base path prefix", () => {
@@ -14,6 +14,7 @@ describe("documentUrl", () => {
   it("keeps the path prefix when the base has a query or fragment", () => {
     expect(documentUrl("https://host.test/registry?t=1")).toBe("https://host.test/registry/api-docs/openapi.json");
     expect(documentUrl("https://host.test/registry#top")).toBe("https://host.test/registry/api-docs/openapi.json");
+    expect(documentUrl("https://u:p@host.test/registry")).toBe("https://host.test/registry/api-docs/openapi.json");
   });
 
   it("resolves a protocol-relative path under the base prefix", () => {
@@ -46,20 +47,29 @@ describe("parseCapabilities", () => {
   });
 
   it("surfaces a malformed document with its URL when nothing is cached", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ message: "not found" }));
 
     await expect(loadCapabilities("https://bad.test", { fetch: fetchMock })).rejects.toThrow(
       "from https://bad.test/api-docs/openapi.json: info is missing",
     );
+    expect(log).toHaveBeenCalledWith("capabilities load failed", {
+      url: "https://bad.test/api-docs/openapi.json",
+      error: expect.any(InvalidCapabilitiesDocument),
+    });
+    log.mockRestore();
   });
 
   it("logs the error when it returns the cached copy", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(doc)).mockResolvedValueOnce(jsonResponse({}));
     await loadCapabilities("https://stale.test", { fetch: fetchMock });
 
     expect((await loadCapabilities("https://stale.test", { fetch: fetchMock })).version).toBe("2.4.0");
-    expect(log).toHaveBeenCalledWith(expect.any(InvalidCapabilitiesDocument));
+    expect(log).toHaveBeenCalledWith("capabilities refresh failed, serving cached copy", {
+      url: "https://stale.test/api-docs/openapi.json",
+      error: expect.any(InvalidCapabilitiesDocument),
+    });
     log.mockRestore();
   });
 

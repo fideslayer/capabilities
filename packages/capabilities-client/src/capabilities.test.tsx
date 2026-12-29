@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { clearCapabilitiesCache, loadCapabilities } from "./index.js";
 import { RequiresCapability, useCapabilities } from "./react.js";
-import { doc, jsonResponse } from "./fixtures.test.helpers.js";
+import { doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
 
 const BASE = "https://svc.test";
 

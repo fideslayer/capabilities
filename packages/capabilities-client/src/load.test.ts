@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCapabilitiesCache, loadCapabilities } from "./index.js";
-import { abortAwareFetch, doc, jsonResponse, notModified } from "./fixtures.test.helpers.js";
+import { abortAwareFetch, doc, jsonResponse, notModified } from "./test-support/fixtures.test.helpers.js";
 
 beforeEach(() => clearCapabilitiesCache());
 

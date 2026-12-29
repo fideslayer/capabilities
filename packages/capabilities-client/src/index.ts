@@ -21,10 +21,11 @@ const inflight = new Map<string, Promise<Capabilities>>();
 /**
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
- * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * The base credentials, query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
   const base = new URL(baseUrl);
+  base.username = base.password = ""; // the URL is logged
   base.search = "";
   base.hash = "";
   if (!base.pathname.endsWith("/")) base.pathname += "/";
@@ -69,8 +70,12 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
       capabilities: parseCapabilities(await res.json(), url),
     };
   } catch (error) {
-    if (!last || opts.signal?.aborted) throw error;
-    console.error(error);
+    if (opts.signal?.aborted) throw error;
+    if (!last) {
+      console.error("capabilities load failed", { url, error });
+      throw error;
+    }
+    console.warn("capabilities refresh failed, serving cached copy", { url, error });
     return last.capabilities;
   }
 
