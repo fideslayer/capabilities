@@ -29,6 +29,10 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 Passing `fetch` or `signal` turns off request sharing for that call.
 
+Each network load starts a client span. The span has the method, `url.path` (no query), and `http.response.status_code`.
+With a registered OpenTelemetry propagator, the request carries trace headers such as `traceparent`.
+A cross-origin service must allow those headers in its CORS rules.
+
 ## Errors
 
 `loadCapabilities` rejects only when no cached copy exists, or when your `signal` aborts.

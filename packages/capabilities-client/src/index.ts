@@ -1,5 +1,6 @@
-import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, REFRESH_FAILED_MESSAGE, toCapabilitiesError } from "./errors.js";
-import { parseCapabilities, readCapabilities, type Capabilities } from "./parse.js";
+import { InvalidBaseUrl } from "./errors.js";
+import { parseCapabilities, type Capabilities } from "./parse.js";
+import { cache, fetchCapabilities } from "./fetch.js";
 import { report } from "./report.js";
 export { parseCapabilities, type Capabilities };
 export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
@@ -12,12 +13,6 @@ export interface LoadOptions {
   signal?: AbortSignal;
 }
 
-interface CacheEntry {
-  etag: string | undefined;
-  capabilities: Capabilities;
-}
-
-const cache = new Map<string, CacheEntry>();
 // Concurrent calls for one URL share a request, so many gated components cost one fetch.
 const inflight = new Map<string, Promise<Capabilities>>();
 
@@ -59,37 +54,6 @@ export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promi
   const request = fetchCapabilities(url, opts).finally(() => inflight.delete(url));
   inflight.set(url, request);
   return request;
-}
-
-async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
-  const last = cache.get(url);
-  const { origin, pathname } = new URL(url);
-  const safeUrl = origin + pathname; // for logs and errors: opts.path can carry a secret query
-  const headers: Record<string, string> = {};
-  if (last?.etag) headers["If-None-Match"] = last.etag;
-
-  let entry: CacheEntry;
-  try {
-    const request = () => (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
-    const res = await loadStep("network", safeUrl, opts.signal, request);
-    if (res.status === 304 && last) return last.capabilities;
-    if (res.status === 304) throw new CapabilitiesLoadError("not-modified", safeUrl, { status: 304 });
-    if (!res.ok) throw new CapabilitiesLoadError("http", safeUrl, { status: res.status });
-    const body: unknown = await loadStep("parse", safeUrl, opts.signal, () => res.json());
-    entry = {
-      etag: res.headers.get("ETag") ?? undefined,
-      capabilities: readCapabilities(body, safeUrl),
-    };
-  } catch (error) {
-    if (opts.signal?.aborted) throw error;
-    const failure = toCapabilitiesError(error);
-    if (!last) throw report(failure);
-    report(failure, "warn", REFRESH_FAILED_MESSAGE);
-    return last.capabilities;
-  }
-
-  cache.set(url, entry);
-  return entry.capabilities;
 }
 
 /** Empties the module cache. Intended for tests. */
