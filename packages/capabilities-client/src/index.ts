@@ -1,4 +1,7 @@
 import semver from "semver";
+import { invalidDocumentUrl } from "./errors.js";
+
+export { CapabilitiesError, type CapabilitiesErrorCode } from "./errors.js";
 
 export interface Capabilities {
   /** The service SemVer from `info.version`, or undefined when missing. */
@@ -70,13 +73,23 @@ export function parseCapabilities(doc: unknown): Capabilities {
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
  * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * Username and password are removed, so no error message or custom `fetch` call holds them.
+ * Throws a `CapabilitiesError` with code `invalid_document_url` when `path` does not resolve.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
   const base = new URL(baseUrl);
   base.search = "";
   base.hash = "";
   if (!base.pathname.endsWith("/")) base.pathname += "/";
-  return new URL(path.replace(/^\/+/, ""), base).toString();
+  let url: URL;
+  try {
+    url = new URL(path.replace(/^\/+/, ""), base);
+  } catch {
+    throw invalidDocumentUrl();
+  }
+  url.username = "";
+  url.password = "";
+  return url.toString();
 }
 
 /** Returns the cached capabilities of `baseUrl`, or undefined. No I/O. */

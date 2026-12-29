@@ -29,6 +29,12 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 Passing `fetch` or `signal` turns off request sharing for that call.
 
+Errors are `CapabilitiesError` with a `code` (type `CapabilitiesErrorCode`):
+
+- `invalid_document_url`: `path` does not resolve under `baseUrl`. Thrown synchronously.
+
+The document URL drops any username and password, so messages and custom `fetch` calls never receive them.
+
 ## React adapter
 
 Import from `capabilities-client/react`:

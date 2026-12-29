@@ -27,6 +27,12 @@ Options:
 - `path`: default `/api-docs/openapi.json`. It resolves under `baseUrl` and keeps the base path. Leading slashes are ignored, so `//host/x` resolves to `host/x` under `baseUrl`.
 - `fetch` and `signal`: passing either one turns off request sharing. That call makes its own request. An aborted `signal` rejects, even when a cached copy exists.
 
+Errors are `CapabilitiesError` objects with a `code`:
+
+- `invalid_document_url`: `path` does not resolve under `baseUrl`. Thrown synchronously.
+
+Username and password are removed from the document URL, so error messages never hold them.
+
 
 ## React usage
 

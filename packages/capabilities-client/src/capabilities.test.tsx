@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { clearCapabilitiesCache, documentUrl, loadCapabilities, parseCapabilities } from "./index.js";
+import { CapabilitiesError, clearCapabilitiesCache, documentUrl, loadCapabilities, parseCapabilities } from "./index.js";
 import { RequiresCapability, useCapabilities } from "./react.js";
 
 const doc = {
@@ -137,6 +137,33 @@ describe("documentUrl", () => {
 
   it("resolves a protocol-relative path under the base prefix", () => {
     expect(documentUrl("https://host.test/registry", "//other.test/x")).toBe("https://host.test/registry/other.test/x");
+  });
+
+  it("throws invalid_document_url for an invalid path, without the path", () => {
+    const error = (() => {
+      try {
+        documentUrl(BASE, "http://[");
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(CapabilitiesError);
+    expect((error as CapabilitiesError).code).toBe("invalid_document_url");
+    expect((error as CapabilitiesError).name).toBe("CapabilitiesError");
+    expect((error as Error).message).not.toContain("http://[");
+  });
+
+  it("throws invalid_document_url for a localhost:8080 base", () => {
+    expect(() => documentUrl("localhost:8080")).toThrow(CapabilitiesError);
+  });
+
+  it("drops credentials from the base and from an absolute path", () => {
+    expect(documentUrl("https://user:pass@host.test/registry")).toBe("https://host.test/registry/api-docs/openapi.json");
+    expect(documentUrl(BASE, "https://user:pass@other.test/x")).toBe("https://other.test/x");
+  });
+
+  it("throws synchronously from loadCapabilities for an invalid path", () => {
+    expect(() => loadCapabilities(BASE, { path: "http://[" })).toThrow(CapabilitiesError);
   });
 });
 
