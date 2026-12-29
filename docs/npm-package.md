@@ -31,7 +31,18 @@ Passing `fetch` or `signal` turns off request sharing for that call.
 
 ## Errors
 
-`parseCapabilities` and `loadCapabilities` throw the exported `InvalidCapabilitiesDocument` when the document is not usable.
+`loadCapabilities` rejects only when no cached copy exists, or when your `signal` aborts.
+
+| Thrown | By | When |
+|---|---|---|
+| `InvalidCapabilitiesDocument` | `parseCapabilities`, `loadCapabilities` | The document breaks the [contract rules](./contract.md#rules). `field` is `document`, `info`, or `paths`. |
+| `CapabilitiesLoadError` | `loadCapabilities` | `kind` is `network` (the request failed), `http` (non-OK status), `not-modified` (`304` with no cached copy), or `parse` (the body is not JSON). |
+| The abort error of `fetch`, unwrapped | `loadCapabilities` | Your `signal` aborts. |
+| `TypeError` | `loadCapabilities`, `cachedCapabilities` | `baseUrl` is not a valid URL. It is thrown synchronously, not as a rejection. |
+
+`CapabilitiesLoadError` also has `url` (without the query), `status`, and `cause`.
+A failed load is logged with `trace_id` and `span_id` when an OpenTelemetry span is active.
+Every error class and message of the client is in `packages/capabilities-client/src/errors.ts`.
 
 ## React adapter
 

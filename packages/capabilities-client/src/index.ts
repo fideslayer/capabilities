@@ -1,6 +1,8 @@
-import { InvalidCapabilitiesDocument } from "./errors.js";
+import { trace } from "@opentelemetry/api";
+import { CapabilitiesLoadError, InvalidCapabilitiesDocument, loadStep, type CapabilitiesLoadErrorKind } from "./errors.js";
 import { parseCapabilities, type Capabilities } from "./parse.js";
-export { InvalidCapabilitiesDocument, parseCapabilities, type Capabilities };
+export { parseCapabilities, type Capabilities };
+export { CapabilitiesLoadError, InvalidCapabilitiesDocument, type CapabilitiesLoadErrorKind };
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
@@ -39,7 +41,7 @@ export function cachedCapabilities(baseUrl: string): Capabilities | undefined {
 
 /**
  * Fetches the OpenAPI document under `baseUrl`. Stores the ETag and sends it as `If-None-Match`.
- * `304` reuses the cached document. A network error or non-OK status returns the last good value; with none cached, it throws.
+ * `304` reuses the cached document. A failed load or an unusable document returns the last good value; with none cached, it throws.
  * An aborted `signal` rejects, even when a cached value exists.
  * Concurrent plain calls for one URL share one request; calls with `fetch` or `signal` never share.
  */
@@ -54,6 +56,9 @@ export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promi
   return request;
 }
 
+// Links a log line to the caller's trace. Adds nothing when no span is active.
+const traceIds = (span = trace.getActiveSpan()?.spanContext()) => span && { trace_id: span.traceId, span_id: span.spanId };
+
 async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
   const last = cache.get(url);
   const { origin, pathname } = new URL(url);
@@ -63,21 +68,23 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
 
   let entry: CacheEntry;
   try {
-    const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
+    const request = () => (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
+    const res = await loadStep("network", safeUrl, opts.signal, request);
     if (res.status === 304 && last) return last.capabilities;
-    if (res.status === 304) throw new Error(`Failed to load capabilities from ${safeUrl}: 304 with no cached copy`);
-    if (!res.ok) throw new Error(`Failed to load capabilities from ${safeUrl}: HTTP ${res.status}`);
+    if (res.status === 304) throw new CapabilitiesLoadError("not-modified", safeUrl, { status: 304 });
+    if (!res.ok) throw new CapabilitiesLoadError("http", safeUrl, { status: res.status });
+    const body: unknown = await loadStep("parse", safeUrl, opts.signal, () => res.json());
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
-      capabilities: parseCapabilities(await res.json(), safeUrl),
+      capabilities: parseCapabilities(body, safeUrl),
     };
   } catch (error) {
     if (opts.signal?.aborted) throw error;
     if (!last) {
-      console.error("capabilities load failed", { url: safeUrl, error });
+      console.error("capabilities load failed", { url: safeUrl, error, ...traceIds() });
       throw error;
     }
-    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error });
+    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error, ...traceIds() });
     return last.capabilities;
   }
 

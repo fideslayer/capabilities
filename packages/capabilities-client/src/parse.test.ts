@@ -43,7 +43,7 @@ describe("parseCapabilities", () => {
   it("throws a typed error that names the source and the bad field", () => {
     expect(() => parseCapabilities(null)).toThrow(InvalidCapabilitiesDocument);
     expect(() => parseCapabilities({}, "https://x.test/spec")).toThrow("from https://x.test/spec: info is missing");
-    expect(() => parseCapabilities({ info: {}, paths: [] })).toThrow("paths is missing");
+    expect(() => parseCapabilities({ info: {}, paths: [] })).toThrow("paths is not an object");
   });
 
   it("surfaces a malformed document with its URL when nothing is cached", async () => {
