@@ -138,6 +138,14 @@ describe("documentUrl", () => {
   it("resolves a protocol-relative path under the base prefix", () => {
     expect(documentUrl("https://host.test/registry", "//other.test/x")).toBe("https://host.test/registry/other.test/x");
   });
+
+  it("throws and logs once without credentials for an invalid base URL", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => documentUrl("https://user:secret@")).toThrow();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+    log.mockRestore();
+  });
 });
 
 describe("parseCapabilities", () => {

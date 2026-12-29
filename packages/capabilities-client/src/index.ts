@@ -70,9 +70,16 @@ export function parseCapabilities(doc: unknown): Capabilities {
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
  * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * An invalid `baseUrl` logs one fixed line to `console.error` (never the URL or the error), then rethrows.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  const base = new URL(baseUrl);
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch (error) {
+    console.error("capabilities load failed: invalid base URL");
+    throw error;
+  }
   base.search = "";
   base.hash = "";
   if (!base.pathname.endsWith("/")) base.pathname += "/";
