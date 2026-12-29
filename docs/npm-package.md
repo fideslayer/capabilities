@@ -32,11 +32,6 @@ Passing `fetch` or `signal` turns off request sharing for that call.
 ## Errors
 
 `parseCapabilities` and `loadCapabilities` throw the exported `InvalidCapabilitiesDocument` when the document is not usable.
-`loadCapabilities` serves a cached copy first, if there is one, and throws only when there is none.
-
-- `name`: `"InvalidCapabilitiesDocument"`.
-- `source`: the `source` argument of `parseCapabilities` (default `"input"`). From `loadCapabilities`, the document URL without its query.
-- `field`: `"document"`, `"info"`, or `"paths"`, the part that is missing or not an object.
 
 ## React adapter
 
