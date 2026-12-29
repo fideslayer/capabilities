@@ -1,15 +1,9 @@
-import semver from "semver";
-
-export interface Capabilities {
-  /** The service SemVer from `info.version`, or undefined when missing. */
-  readonly version: string | undefined;
-  /** True when an `operationId` exists in the document. */
-  has(operationId: string): boolean;
-  /** True when a name exists in the top-level `x-capabilities` list. */
-  hasCapability(name: string): boolean;
-  /** True when `version` is a valid SemVer and is >= `minVersion`. */
-  satisfies(minVersion: string): boolean;
-}
+import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, toCapabilitiesError } from "./errors.js";
+import { parseCapabilities, readCapabilities, type Capabilities } from "./parse.js";
+import { report } from "./report.js";
+export { parseCapabilities, type Capabilities };
+export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
+export type { CapabilitiesLoadErrorKind } from "./errors.js";
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
@@ -23,60 +17,26 @@ interface CacheEntry {
   capabilities: Capabilities;
 }
 
-const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 const cache = new Map<string, CacheEntry>();
 // Concurrent calls for one URL share a request, so many gated components cost one fetch.
 const inflight = new Map<string, Promise<Capabilities>>();
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Builds the capability set from an OpenAPI document. Pure, no I/O. */
-export function parseCapabilities(doc: unknown): Capabilities {
-  const root = isObject(doc) ? doc : {};
-  const info = isObject(root.info) ? root.info : {};
-  const version = typeof info.version === "string" ? info.version : undefined;
-
-  const operationIds = new Set<string>();
-  for (const item of Object.values(isObject(root.paths) ? root.paths : {})) {
-    if (!isObject(item)) continue;
-    for (const method of HTTP_METHODS) {
-      const operation = item[method];
-      if (isObject(operation) && typeof operation.operationId === "string") {
-        operationIds.add(operation.operationId);
-      }
-    }
-  }
-
-  const names = new Set<string>(
-    Array.isArray(root["x-capabilities"])
-      ? root["x-capabilities"].filter((name): name is string => typeof name === "string")
-      : [],
-  );
-
-  return {
-    version,
-    has: (operationId) => operationIds.has(operationId),
-    hasCapability: (name) => names.has(name),
-    satisfies: (minVersion) => {
-      const current = version === undefined ? null : semver.valid(version);
-      const wanted = semver.valid(minVersion);
-      return current !== null && wanted !== null && semver.gte(current, wanted);
-    },
-  };
-}
-
 /**
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
- * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * The base credentials, query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  const base = new URL(baseUrl);
-  base.search = "";
-  base.hash = "";
-  if (!base.pathname.endsWith("/")) base.pathname += "/";
-  return new URL(path.replace(/^\/+/, ""), base).toString();
+  try {
+    const base = new URL(baseUrl);
+    base.username = base.password = ""; // the URL is logged
+    base.search = "";
+    base.hash = "";
+    if (!base.pathname.endsWith("/")) base.pathname += "/";
+    return new URL(path.replace(/^\/+/, ""), base).toString();
+  } catch {
+    throw report(new InvalidBaseUrl()); // no cause: it can hold the raw input
+  }
 }
 
 /** Returns the cached capabilities of `baseUrl`, or undefined. No I/O. */
@@ -86,7 +46,7 @@ export function cachedCapabilities(baseUrl: string): Capabilities | undefined {
 
 /**
  * Fetches the OpenAPI document under `baseUrl`. Stores the ETag and sends it as `If-None-Match`.
- * `304` reuses the cached document. A network error or non-OK status returns the last good value; with none cached, it throws.
+ * `304` reuses the cached document. A failed load or an unusable document returns the last good value; with none cached, it throws.
  * An aborted `signal` rejects, even when a cached value exists.
  * Concurrent plain calls for one URL share one request; calls with `fetch` or `signal` never share.
  */
@@ -103,22 +63,29 @@ export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promi
 
 async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
   const last = cache.get(url);
+  const { origin, pathname } = new URL(url);
+  const safeUrl = origin + pathname; // for logs and errors: opts.path can carry a secret query
   const headers: Record<string, string> = {};
   if (last?.etag) headers["If-None-Match"] = last.etag;
 
   let entry: CacheEntry;
   try {
-    const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
+    const request = () => (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
+    const res = await loadStep("network", safeUrl, opts.signal, request);
     if (res.status === 304 && last) return last.capabilities;
-    if (res.status === 304) throw new Error(`Failed to load capabilities from ${url}: 304 with no cached copy`);
-    if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
+    if (res.status === 304) throw new CapabilitiesLoadError("not-modified", safeUrl, { status: 304 });
+    if (!res.ok) throw new CapabilitiesLoadError("http", safeUrl, { status: res.status });
+    const body: unknown = await loadStep("parse", safeUrl, opts.signal, () => res.json());
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
-      capabilities: parseCapabilities(await res.json()),
+      capabilities: readCapabilities(body, safeUrl),
     };
   } catch (error) {
-    if (last && !opts.signal?.aborted) return last.capabilities;
-    throw error;
+    if (opts.signal?.aborted) throw error;
+    const failure = toCapabilitiesError(error);
+    if (!last) throw report(failure);
+    report(failure, "warn", "capabilities refresh failed, serving cached copy");
+    return last.capabilities;
   }
 
   cache.set(url, entry);
