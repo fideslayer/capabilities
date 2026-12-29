@@ -1,9 +1,11 @@
-import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, toCapabilitiesError } from "./errors.js";
+import { documentUrl } from "./document-url.js";
+import { CapabilitiesLoadError, toCapabilitiesError } from "./errors.js";
+import { loadStep } from "./load-step.js";
 import { parseCapabilities, readCapabilities, type Capabilities } from "./parse.js";
-import { report } from "./report.js";
-export { parseCapabilities, type Capabilities };
-export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
-export type { CapabilitiesLoadErrorKind } from "./errors.js";
+import { report, resetInvalidUrlReport } from "./report.js";
+export { documentUrl, parseCapabilities, type Capabilities };
+export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, InvalidDocumentUrl, UnknownCapabilitiesError } from "./errors.js";
+export type { CapabilitiesErrorCode, CapabilitiesLoadErrorKind } from "./errors.js";
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
@@ -20,24 +22,6 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 // Concurrent calls for one URL share a request, so many gated components cost one fetch.
 const inflight = new Map<string, Promise<Capabilities>>();
-
-/**
- * Resolves the document path under `baseUrl`, keeping any path prefix:
- * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
- * The base credentials, query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
- */
-export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  try {
-    const base = new URL(baseUrl);
-    base.username = base.password = ""; // the URL is logged
-    base.search = "";
-    base.hash = "";
-    if (!base.pathname.endsWith("/")) base.pathname += "/";
-    return new URL(path.replace(/^\/+/, ""), base).toString();
-  } catch {
-    throw report(new InvalidBaseUrl()); // no cause: it can hold the raw input
-  }
-}
 
 /** Returns the cached capabilities of `baseUrl`, or undefined. No I/O. */
 export function cachedCapabilities(baseUrl: string): Capabilities | undefined {
@@ -96,4 +80,5 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
 export function clearCapabilitiesCache(): void {
   cache.clear();
   inflight.clear();
+  resetInvalidUrlReport();
 }

@@ -54,7 +54,7 @@ describe("parseCapabilities", () => {
       "from https://bad.test/api-docs/openapi.json: info is missing",
     );
     const message = expect.stringContaining("from https://bad.test/api-docs/openapi.json: info is missing");
-    expect(log).toHaveBeenCalledWith(message, expect.objectContaining({ code: expect.any(String) }));
+    expect(log).toHaveBeenCalledWith(message, expect.objectContaining({ traceCode: expect.any(String) }));
     log.mockRestore();
   });
 

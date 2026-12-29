@@ -13,6 +13,8 @@ export class CapabilitiesError extends Error {
   }
 }
 
+export type CapabilitiesErrorCode = "invalid_base_url" | "invalid_document_url";
+
 /** The step of a load that failed. */
 export type CapabilitiesLoadErrorKind = "network" | "http" | "not-modified" | "parse";
 
@@ -43,21 +45,6 @@ export class CapabilitiesLoadError extends CapabilitiesError {
   }
 }
 
-/** Runs one load step. A failure becomes a `CapabilitiesLoadError`; an abort stays as it is. */
-export async function loadStep<T>(
-  kind: CapabilitiesLoadErrorKind,
-  url: string,
-  signal: AbortSignal | undefined,
-  run: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await run();
-  } catch (cause) {
-    if (signal?.aborted) throw cause;
-    throw new CapabilitiesLoadError(kind, url, { cause });
-  }
-}
-
 /** The document is not a usable OpenAPI document. */
 export class InvalidCapabilitiesDocument extends CapabilitiesError {
   override readonly name = "InvalidCapabilitiesDocument";
@@ -75,11 +62,21 @@ export class InvalidCapabilitiesDocument extends CapabilitiesError {
   }
 }
 
-/** `baseUrl` or `path` does not make a URL. The values are not in the message: they can carry a secret. */
+/** `baseUrl` cannot be a base URL. The value is not in the message: it can carry a secret. */
 export class InvalidBaseUrl extends CapabilitiesError {
   override readonly name = "InvalidBaseUrl";
+  readonly code: CapabilitiesErrorCode = "invalid_base_url";
   constructor() {
     super("Invalid capabilities URL", "Pass an absolute baseUrl, for example https://api.example.com");
+  }
+}
+
+/** `path` does not resolve under a good `baseUrl`. The value is not in the message: it can carry a secret. */
+export class InvalidDocumentUrl extends CapabilitiesError {
+  override readonly name = "InvalidDocumentUrl";
+  readonly code: CapabilitiesErrorCode = "invalid_document_url";
+  constructor() {
+    super("Invalid capabilities document URL", "Check the path option");
   }
 }
 
