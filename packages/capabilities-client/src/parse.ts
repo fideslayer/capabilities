@@ -1,4 +1,5 @@
 import semver from "semver";
+import { InvalidCapabilitiesDocument } from "./errors.js";
 
 export interface Capabilities {
   /** The service SemVer from `info.version`, or undefined when missing. */
@@ -16,18 +17,9 @@ const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch"
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The document is not a usable OpenAPI document. */
-export class InvalidCapabilitiesDocument extends Error {
-  override readonly name = "InvalidCapabilitiesDocument";
-  constructor(
-    readonly source: string,
-    readonly field: string,
-  ) {
-    super(`Invalid OpenAPI document from ${source}: ${field} is missing or not an object`);
-  }
-}
-
-/** Builds the capability set from an OpenAPI document. Pure, no I/O. `source` names the document in errors. */
+/**
+ * Builds the capability set from an OpenAPI document. Pure, no I/O. `source` names the document in errors.
+ * Throws when the document or `info` is not an object, or `paths` is present and not an object. */
 export function parseCapabilities(doc: unknown, source = "input"): Capabilities {
   if (!isObject(doc)) throw new InvalidCapabilitiesDocument(source, "the document");
   const { info, paths = {} } = doc;

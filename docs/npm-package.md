@@ -27,8 +27,6 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 ```
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
-A document without an `info` object, or with a non-object `paths`, throws `InvalidCapabilitiesDocument`.
-With a cached copy, `loadCapabilities` returns the cached copy instead.
 Passing `fetch` or `signal` turns off request sharing for that call.
 
 ## React adapter

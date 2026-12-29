@@ -1,4 +1,5 @@
-import { InvalidCapabilitiesDocument, parseCapabilities, type Capabilities } from "./parse.js";
+import { InvalidCapabilitiesDocument } from "./errors.js";
+import { parseCapabilities, type Capabilities } from "./parse.js";
 export { InvalidCapabilitiesDocument, parseCapabilities, type Capabilities };
 
 export interface LoadOptions {
@@ -68,8 +69,9 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
       capabilities: parseCapabilities(await res.json(), url),
     };
   } catch (error) {
-    if (last && !opts.signal?.aborted) return last.capabilities;
-    throw error;
+    if (!last || opts.signal?.aborted) throw error;
+    console.error(error);
+    return last.capabilities;
   }
 
   cache.set(url, entry);

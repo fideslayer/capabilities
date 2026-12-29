@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { documentUrl, loadCapabilities } from "./index.js";
-import { InvalidCapabilitiesDocument, parseCapabilities } from "./parse.js";
+import { InvalidCapabilitiesDocument } from "./errors.js";
+import { parseCapabilities } from "./parse.js";
 import { doc, jsonResponse } from "./fixtures.test.helpers.js";
 
 describe("documentUrl", () => {
@@ -50,6 +51,16 @@ describe("parseCapabilities", () => {
     await expect(loadCapabilities("https://bad.test", { fetch: fetchMock })).rejects.toThrow(
       "from https://bad.test/api-docs/openapi.json: info is missing",
     );
+  });
+
+  it("logs the error when it returns the cached copy", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(doc)).mockResolvedValueOnce(jsonResponse({}));
+    await loadCapabilities("https://stale.test", { fetch: fetchMock });
+
+    expect((await loadCapabilities("https://stale.test", { fetch: fetchMock })).version).toBe("2.4.0");
+    expect(log).toHaveBeenCalledWith(expect.any(InvalidCapabilitiesDocument));
+    log.mockRestore();
   });
 
   it("compares versions by SemVer", () => {
