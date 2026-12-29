@@ -21,13 +21,31 @@ caps.has(operationId: string): boolean;        // an operationId exists
 caps.hasCapability(name: string): boolean;     // a name in x-capabilities exists
 caps.satisfies(minVersion: string): boolean;   // info.version >= minVersion (SemVer); false when either is invalid
 
-parseCapabilities(doc: unknown): Capabilities; // pure, no I/O
+parseCapabilities(doc: unknown, source?: string): Capabilities; // pure, no I/O
 cachedCapabilities(baseUrl: string): Capabilities | undefined; // cached value, no I/O
 clearCapabilitiesCache(): void;                // empties the cache (tests)
 ```
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 Passing `fetch` or `signal` turns off request sharing for that call.
+
+## Errors
+
+`loadCapabilities` rejects only when no cached copy exists, or when your `signal` aborts.
+
+| Thrown | By | When |
+|---|---|---|
+| `InvalidCapabilitiesDocument` | `parseCapabilities`, `loadCapabilities` | The document breaks the [contract rules](./contract.md#rules). `field` is `document`, `info`, or `paths`. |
+| `CapabilitiesLoadError` | `loadCapabilities` | `kind` is `network` (the request failed), `http` (non-OK status), `not-modified` (`304` with no cached copy), or `parse` (the body is not JSON). |
+| The abort error of `fetch`, unwrapped | `loadCapabilities` | Your `signal` aborts. |
+| `InvalidBaseUrl` | `documentUrl`, `loadCapabilities`, `cachedCapabilities` | `baseUrl` or `path` does not make a URL. It is thrown synchronously, not as a rejection. |
+| `UnknownCapabilitiesError` | `loadCapabilities`, `useCapabilities` (in `error`) | The load fails with a value that is not one of the classes above. |
+
+`CapabilitiesLoadError` also has `url` (without the query), `status`, and `cause`.
+Every class above, except the abort error, extends `CapabilitiesError`. Its message says what to do and ends with `(code <traceCode>)`.
+`traceCode` is the trace id of the active OpenTelemetry span, or a random code. Each error is written once to the console with that code, and is recorded on the active span with status error. `InvalidBaseUrl` (code `invalid_base_url`) is the exception: only the first one is written and recorded, because a render throws it again and again.
+An error that a cached copy hides is a `console.warn`. All others are a `console.error`.
+Every error class and message of the client is in `packages/capabilities-client/src/errors.ts`.
 
 ## React adapter
 
