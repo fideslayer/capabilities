@@ -1,4 +1,4 @@
-import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, toCapabilitiesError } from "./errors.js";
+import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, REFRESH_FAILED_MESSAGE, toCapabilitiesError } from "./errors.js";
 import { parseCapabilities, readCapabilities, type Capabilities } from "./parse.js";
 import { report } from "./report.js";
 export { parseCapabilities, type Capabilities };
@@ -84,7 +84,7 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
     if (opts.signal?.aborted) throw error;
     const failure = toCapabilitiesError(error);
     if (!last) throw report(failure);
-    report(failure, "warn", "capabilities refresh failed, serving cached copy");
+    report(failure, "warn", REFRESH_FAILED_MESSAGE);
     return last.capabilities;
   }
 
