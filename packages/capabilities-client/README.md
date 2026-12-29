@@ -26,6 +26,7 @@ Options:
 
 - `path`: default `/api-docs/openapi.json`. It resolves under `baseUrl` and keeps the base path. Leading slashes are ignored, so `//host/x` resolves to `host/x` under `baseUrl`.
 - `fetch` and `signal`: passing either one turns off request sharing. That call makes its own request. An aborted `signal` rejects, even when a cached copy exists.
+- Credentials in `baseUrl` (`user:pass@`) are dropped. They never reach the request URL or error messages.
 
 
 ## React usage

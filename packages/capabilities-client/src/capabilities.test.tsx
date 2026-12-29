@@ -101,6 +101,15 @@ describe("loadCapabilities", () => {
     await expect(loadCapabilities("https://empty.test", { fetch: fetchMock })).rejects.toThrow("HTTP 503");
   });
 
+  it("keeps URL credentials out of load errors", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("down", { status: 500 }));
+
+    const error = await loadCapabilities("https://u:p@cred.test", { fetch: fetchMock }).catch((err: unknown) => err);
+
+    expect(String(error)).toContain("HTTP 500");
+    expect(String(error)).not.toContain("u:p");
+  });
+
   it("throws a clear error for 304 when nothing is cached", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(notModified());
 
@@ -137,6 +146,10 @@ describe("documentUrl", () => {
 
   it("resolves a protocol-relative path under the base prefix", () => {
     expect(documentUrl("https://host.test/registry", "//other.test/x")).toBe("https://host.test/registry/other.test/x");
+  });
+
+  it("drops credentials from the base", () => {
+    expect(documentUrl("https://u:p@host.test/x")).toBe("https://host.test/x/api-docs/openapi.json");
   });
 });
 

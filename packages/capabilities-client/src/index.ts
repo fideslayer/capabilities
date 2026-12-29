@@ -69,12 +69,14 @@ export function parseCapabilities(doc: unknown): Capabilities {
 /**
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
- * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * The base query, fragment and credentials are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
   const base = new URL(baseUrl);
   base.search = "";
   base.hash = "";
+  base.username = "";
+  base.password = "";
   if (!base.pathname.endsWith("/")) base.pathname += "/";
   return new URL(path.replace(/^\/+/, ""), base).toString();
 }

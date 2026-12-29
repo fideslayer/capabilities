@@ -28,6 +28,7 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 Passing `fetch` or `signal` turns off request sharing for that call.
+Credentials in `baseUrl` are dropped and never appear in errors.
 
 ## React adapter
 
