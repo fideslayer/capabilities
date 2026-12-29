@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cachedCapabilities, loadCapabilities, type Capabilities } from "./index.js";
 
 export interface CapabilitiesState {
@@ -7,10 +7,18 @@ export interface CapabilitiesState {
   loading: boolean;
 }
 
+// One shared instance: a new Error per effect run would make onError fire again.
+const invalidBaseUrl = new Error("capabilities load failed: invalid base URL");
+
 // Starts from the cached value, so a remount does not show loading again.
 const initialState = (baseUrl: string): CapabilitiesState => {
-  const capabilities = cachedCapabilities(baseUrl);
-  return { capabilities, error: undefined, loading: capabilities === undefined };
+  try {
+    const capabilities = cachedCapabilities(baseUrl);
+    return { capabilities, error: undefined, loading: capabilities === undefined };
+  } catch {
+    // The TypeError carries the raw baseUrl, which can hold credentials, so it is not kept.
+    return { capabilities: undefined, error: invalidBaseUrl, loading: false };
+  }
 };
 
 /** Loads the capabilities of `baseUrl`. Ignores results after unmount or a `baseUrl` change. */
@@ -19,7 +27,9 @@ export function useCapabilities(baseUrl: string): CapabilitiesState {
 
   useEffect(() => {
     let active = true;
-    setState(initialState(baseUrl));
+    const initial = initialState(baseUrl);
+    setState(initial);
+    if (initial.error) return;
     loadCapabilities(baseUrl).then(
       (capabilities) => {
         if (active) setState({ capabilities, error: undefined, loading: false });
@@ -51,6 +61,8 @@ export interface RequiresCapabilityProps {
   /** A SemVer the service version must reach. */
   minVersion?: string;
   fallback?: ReactNode;
+  /** Called once per load error, such as a failed fetch or an invalid `baseUrl`. */
+  onError?: (error: Error) => void;
   children?: ReactNode;
 }
 
@@ -61,9 +73,15 @@ export function RequiresCapability({
   operation,
   minVersion,
   fallback = null,
+  onError,
   children,
 }: RequiresCapabilityProps) {
-  const { capabilities } = useCapabilities(baseUrl);
+  const { capabilities, error } = useCapabilities(baseUrl);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  useEffect(() => {
+    if (error) onErrorRef.current?.(error);
+  }, [error]);
   const met =
     capabilities !== undefined &&
     (cap === undefined || capabilities.hasCapability(cap)) &&

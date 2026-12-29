@@ -49,6 +49,7 @@ function Status() {
 ```
 
 `RequiresCapability` accepts `cap`, `operation`, and `minVersion`. It renders children only when every given requirement is met. Otherwise it renders `fallback` (default `null`), including while loading.
+`onError` (optional) receives a load error once. An invalid `baseUrl` gives the error `capabilities load failed: invalid base URL` and sends no request.
 
 The package provides no styles and no UI text.
 

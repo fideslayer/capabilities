@@ -243,4 +243,46 @@ describe("react adapter", () => {
     await waitFor(() => expect(screen.getByText("fallback")).toBeTruthy());
     expect(screen.queryByText("child")).toBeNull();
   });
+
+  it("useCapabilities reports an invalid base URL without fetching", () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCapabilities("https://u:p@"));
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error?.message).toBe("capabilities load failed: invalid base URL");
+    expect(String(result.current.error)).not.toContain("u:p");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("RequiresCapability calls onError once with the load error", async () => {
+    const failure = new TypeError("offline");
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(failure));
+    const onError = vi.fn();
+
+    render(
+      <RequiresCapability baseUrl="https://fail-cb.test" cap="bulk-export" fallback={<p>fallback</p>} onError={onError}>
+        <p>child</p>
+      </RequiresCapability>,
+    );
+
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError).toHaveBeenCalledWith(failure);
+    expect(screen.getByText("fallback")).toBeTruthy();
+  });
+
+  it("RequiresCapability calls onError for an invalid base URL", () => {
+    const onError = vi.fn();
+
+    render(
+      <RequiresCapability baseUrl="https://u:p@" fallback={<p>fallback</p>} onError={onError}>
+        <p>child</p>
+      </RequiresCapability>,
+    );
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(String(onError.mock.calls[0][0])).not.toContain("u:p");
+    expect(screen.getByText("fallback")).toBeTruthy();
+  });
 });
