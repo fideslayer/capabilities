@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { documentUrl } from "./index.js";
-import { parseCapabilities } from "./parse.js";
-import { doc } from "./fixtures.test.helpers.js";
+import { describe, expect, it, vi } from "vitest";
+import { documentUrl, loadCapabilities } from "./index.js";
+import { InvalidCapabilitiesDocument, parseCapabilities } from "./parse.js";
+import { doc, jsonResponse } from "./fixtures.test.helpers.js";
 
 describe("documentUrl", () => {
   it("keeps the base path prefix", () => {
@@ -33,10 +33,23 @@ describe("parseCapabilities", () => {
   });
 
   it("returns false for satisfies when the version is missing or invalid", () => {
-    expect(parseCapabilities({}).version).toBeUndefined();
-    expect(parseCapabilities({}).satisfies("1.0.0")).toBe(false);
+    expect(parseCapabilities({ info: {} }).version).toBeUndefined();
+    expect(parseCapabilities({ info: {} }).satisfies("1.0.0")).toBe(false);
     expect(parseCapabilities({ info: { version: "not-semver" } }).satisfies("1.0.0")).toBe(false);
-    expect(parseCapabilities(null).has("anything")).toBe(false);
+  });
+
+  it("throws a typed error that names the source and the bad field", () => {
+    expect(() => parseCapabilities(null)).toThrow(InvalidCapabilitiesDocument);
+    expect(() => parseCapabilities({}, "https://x.test/spec")).toThrow("from https://x.test/spec: info is missing");
+    expect(() => parseCapabilities({ info: {}, paths: [] })).toThrow("paths is missing");
+  });
+
+  it("surfaces a malformed document with its URL when nothing is cached", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ message: "not found" }));
+
+    await expect(loadCapabilities("https://bad.test", { fetch: fetchMock })).rejects.toThrow(
+      "from https://bad.test/api-docs/openapi.json: info is missing",
+    );
   });
 
   it("compares versions by SemVer", () => {

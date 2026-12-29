@@ -21,12 +21,14 @@ caps.has(operationId: string): boolean;        // an operationId exists
 caps.hasCapability(name: string): boolean;     // a name in x-capabilities exists
 caps.satisfies(minVersion: string): boolean;   // info.version >= minVersion (SemVer); false when either is invalid
 
-parseCapabilities(doc: unknown): Capabilities; // pure, no I/O
+parseCapabilities(doc: unknown, source?: string): Capabilities; // pure, no I/O
 cachedCapabilities(baseUrl: string): Capabilities | undefined; // cached value, no I/O
 clearCapabilitiesCache(): void;                // empties the cache (tests)
 ```
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
+A document without an `info` object, or with a non-object `paths`, throws `InvalidCapabilitiesDocument`.
+With a cached copy, `loadCapabilities` returns the cached copy instead.
 Passing `fetch` or `signal` turns off request sharing for that call.
 
 ## React adapter

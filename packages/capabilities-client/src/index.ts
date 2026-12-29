@@ -1,5 +1,5 @@
-import { parseCapabilities, type Capabilities } from "./parse.js";
-export { parseCapabilities, type Capabilities };
+import { InvalidCapabilitiesDocument, parseCapabilities, type Capabilities } from "./parse.js";
+export { InvalidCapabilitiesDocument, parseCapabilities, type Capabilities };
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
@@ -65,7 +65,7 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
     if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
-      capabilities: parseCapabilities(await res.json()),
+      capabilities: parseCapabilities(await res.json(), url),
     };
   } catch (error) {
     if (last && !opts.signal?.aborted) return last.capabilities;
