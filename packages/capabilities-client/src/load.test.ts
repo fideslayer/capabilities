@@ -70,9 +70,11 @@ describe("loadCapabilities", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const span = trace.wrapSpanContext({ traceId: "1".repeat(32), spanId: "2".repeat(16), traceFlags: 1 });
     vi.spyOn(trace, "getActiveSpan").mockReturnValue(span);
+    const record = vi.spyOn(span, "recordException");
 
     await expect(loadCapabilities("https://empty.test", { fetch: fetchMock })).rejects.toThrow("HTTP 503");
     expect(log.mock.calls[0][1]).toMatchObject({ trace_id: "1".repeat(32), span_id: "2".repeat(16) });
+    expect(record).toHaveBeenCalledOnce();
   });
 
   it("throws a clear error for 304 when nothing is cached", async () => {

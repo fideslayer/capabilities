@@ -1,7 +1,7 @@
 /** Every error class and error message of this client lives in this file. */
 import { trace } from "@opentelemetry/api";
 
-/** Base of every error of this client. It writes itself to the console once, with the code that its message ends with. */
+/** Base of every error of this client. Its message ends with its trace code. */
 export class CapabilitiesError extends Error {
   /** The trace id of the active OpenTelemetry span, or a random code when no span is active. */
   readonly traceCode: string;
@@ -10,7 +10,6 @@ export class CapabilitiesError extends Error {
     const code = span?.traceId ?? Math.random().toString(16).slice(2, 10);
     super(`${problem}. ${nextStep} (code ${code})`, options);
     this.traceCode = code;
-    console.error(this.message, { trace_id: code, span_id: span?.spanId, cause: options?.cause });
   }
 }
 

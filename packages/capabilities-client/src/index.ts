@@ -1,5 +1,6 @@
-import { CapabilitiesLoadError, InvalidBaseUrl, loadStep } from "./errors.js";
-import { parseCapabilities, type Capabilities } from "./parse.js";
+import { CapabilitiesLoadError, InvalidBaseUrl, loadStep, toCapabilitiesError } from "./errors.js";
+import { parseCapabilities, readCapabilities, type Capabilities } from "./parse.js";
+import { report } from "./report.js";
 export { parseCapabilities, type Capabilities };
 export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
 export type { CapabilitiesLoadErrorKind } from "./errors.js";
@@ -34,7 +35,7 @@ export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): s
     if (!base.pathname.endsWith("/")) base.pathname += "/";
     return new URL(path.replace(/^\/+/, ""), base).toString();
   } catch {
-    throw new InvalidBaseUrl(); // no cause: it can hold the raw input
+    throw report(new InvalidBaseUrl()); // no cause: it can hold the raw input
   }
 }
 
@@ -77,12 +78,13 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
     const body: unknown = await loadStep("parse", safeUrl, opts.signal, () => res.json());
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
-      capabilities: parseCapabilities(body, safeUrl),
+      capabilities: readCapabilities(body, safeUrl),
     };
   } catch (error) {
     if (opts.signal?.aborted) throw error;
-    if (!last) throw error; // the error logged itself
-    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error });
+    const failure = toCapabilitiesError(error);
+    if (!last) throw report(failure);
+    report(failure, "warn", "capabilities refresh failed, serving cached copy");
     return last.capabilities;
   }
 

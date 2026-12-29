@@ -54,7 +54,7 @@ describe("parseCapabilities", () => {
       "from https://bad.test/api-docs/openapi.json: info is missing",
     );
     const message = expect.stringContaining("from https://bad.test/api-docs/openapi.json: info is missing");
-    expect(log).toHaveBeenCalledWith(message, expect.objectContaining({ trace_id: expect.any(String) }));
+    expect(log).toHaveBeenCalledWith(message, expect.objectContaining({ code: expect.any(String) }));
     log.mockRestore();
   });
 
@@ -64,10 +64,8 @@ describe("parseCapabilities", () => {
     await loadCapabilities("https://stale.test", { fetch: fetchMock });
 
     expect((await loadCapabilities("https://stale.test", { fetch: fetchMock })).version).toBe("2.4.0");
-    expect(log).toHaveBeenCalledWith("capabilities refresh failed, serving cached copy", {
-      url: "https://stale.test/api-docs/openapi.json",
-      error: expect.any(InvalidCapabilitiesDocument),
-    });
+    const fields = expect.objectContaining({ error: expect.any(InvalidCapabilitiesDocument) });
+    expect(log).toHaveBeenCalledWith("capabilities refresh failed, serving cached copy", fields);
     log.mockRestore();
   });
 
