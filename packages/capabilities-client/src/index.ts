@@ -1,7 +1,7 @@
 import { CapabilitiesLoadError, InvalidBaseUrl, loadStep } from "./errors.js";
 import { parseCapabilities, type Capabilities } from "./parse.js";
 export { parseCapabilities, type Capabilities };
-export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument } from "./errors.js";
+export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
 export type { CapabilitiesLoadErrorKind } from "./errors.js";
 
 export interface LoadOptions {

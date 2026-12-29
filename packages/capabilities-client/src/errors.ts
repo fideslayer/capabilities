@@ -83,3 +83,15 @@ export class InvalidBaseUrl extends CapabilitiesError {
     super("Invalid capabilities URL", "Pass an absolute baseUrl, for example https://api.example.com");
   }
 }
+
+/** A failure that no other class of this client covers. */
+export class UnknownCapabilitiesError extends CapabilitiesError {
+  override readonly name = "UnknownCapabilitiesError";
+  constructor(cause: unknown) {
+    super("Failed to load capabilities", "Retry, and report the code if it fails again", { cause });
+  }
+}
+
+/** Keeps an error of this client as it is, and wraps any other value. */
+export const toCapabilitiesError = (value: unknown): CapabilitiesError =>
+  value instanceof CapabilitiesError ? value : new UnknownCapabilitiesError(value);

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { clearCapabilitiesCache, loadCapabilities } from "./index.js";
+import { CapabilitiesLoadError } from "./errors.js";
 import { RequiresCapability, useCapabilities } from "./react.js";
 import { doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
 
@@ -76,5 +77,11 @@ describe("react adapter", () => {
 
     await waitFor(() => expect(screen.getByText("fallback")).toBeTruthy());
     expect(screen.queryByText("child")).toBeNull();
+  });
+
+  it("gives a typed error when loading fails", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline")));
+    const { result } = renderHook(() => useCapabilities("https://typed.test"));
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(CapabilitiesLoadError));
   });
 });
