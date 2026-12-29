@@ -35,13 +35,14 @@ Passing `fetch` or `signal` turns off request sharing for that call.
 
 | Thrown | By | When |
 |---|---|---|
-| `InvalidCapabilitiesDocument` | `parseCapabilities`, `loadCapabilities` | The document breaks the [contract rules](./contract.md#rules). `field` is `document`, `info`, or `paths`. |
-| `CapabilitiesLoadError` | `loadCapabilities` | `kind` is `network` (the request failed), `http` (non-OK status), `not-modified` (`304` with no cached copy), or `parse` (the body is not JSON). |
-| The abort error of `fetch`, unwrapped | `loadCapabilities` | Your `signal` aborts. |
-| `InvalidBaseUrl` | `documentUrl`, `loadCapabilities`, `cachedCapabilities` | `baseUrl` or `path` does not make a URL. It is thrown synchronously, not as a rejection. |
-| `UnknownCapabilitiesError` | `loadCapabilities`, `useCapabilities` (in `error`) | The load fails with a value that is not one of the classes above. |
+| `InvalidCapabilitiesDocument` | `parseCapabilities`, `loadCapabilities`, `useCapabilities` (in `error`) | The document breaks the [contract rules](./contract.md#rules). `field` is `document`, `info`, or `paths`. |
+| `CapabilitiesLoadError` | `loadCapabilities`, `useCapabilities` (in `error`) | `kind` is `network` (the request failed), `http` (non-OK status), `not-modified` (`304` with no cached copy), or `parse` (the body is not JSON). |
+| The abort error of `fetch`, unwrapped | `loadCapabilities` | Your `signal` aborts. `useCapabilities` passes no signal, so it never aborts. |
+| `InvalidBaseUrl` | `documentUrl`, `loadCapabilities`, `cachedCapabilities`, `useCapabilities`, `RequiresCapability` (thrown during render) | `baseUrl` or `path` does not make a URL. It is thrown synchronously, not as a rejection. React does not put it in `error`. |
+| `UnknownCapabilitiesError` | `parseCapabilities`, `loadCapabilities`, `useCapabilities` (in `error`) | The value is not one of the classes above. `parseCapabilities` wraps any other thrown value. |
 
 `CapabilitiesLoadError` also has `url` (without the query), `status`, and `cause`.
+`RequiresCapability` shows no error. It renders `fallback` when a load fails.
 Every class above, except the abort error, extends `CapabilitiesError`. Its message says what to do and ends with `(code <traceCode>)`.
 `traceCode` is the trace id of the active OpenTelemetry span, or a random code. Each error is written once to the console with that code, and is recorded on the active span with status error.
 An error that a cached copy hides is a `console.warn`. All others are a `console.error`.
