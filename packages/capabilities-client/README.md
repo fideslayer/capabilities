@@ -30,6 +30,8 @@ Options:
 Errors are `CapabilitiesError` objects with a `code`:
 
 - `invalid_document_url`: `path` does not resolve under `baseUrl`. Thrown synchronously.
+- `not_modified_without_cache`: the server sent `304` but no copy is cached.
+- `http_status`: the server sent a non-OK status and no copy is cached.
 
 Username and password are removed from the document URL, so error messages never hold them.
 

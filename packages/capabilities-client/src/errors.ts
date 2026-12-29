@@ -16,3 +16,10 @@ export const invalidDocumentUrl = () =>
     "invalid_document_url",
     "Invalid capabilities document URL: check the path option and that baseUrl is an http(s) URL",
   );
+
+// The URL here has no credentials: documentUrl removes them.
+export const notModifiedWithoutCache = (url: string) =>
+  new CapabilitiesError("not_modified_without_cache", `Failed to load capabilities from ${url}: 304 with no cached copy`);
+
+export const httpStatus = (url: string, status: number) =>
+  new CapabilitiesError("http_status", `Failed to load capabilities from ${url}: HTTP ${status}`);

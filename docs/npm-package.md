@@ -32,6 +32,8 @@ Passing `fetch` or `signal` turns off request sharing for that call.
 Errors are `CapabilitiesError` with a `code` (type `CapabilitiesErrorCode`):
 
 - `invalid_document_url`: `path` does not resolve under `baseUrl`. Thrown synchronously.
+- `not_modified_without_cache`: `304` with no cached copy. Rejects.
+- `http_status`: non-OK status with no cached copy. Rejects.
 
 The document URL drops any username and password, so messages and custom `fetch` calls never receive them.
 

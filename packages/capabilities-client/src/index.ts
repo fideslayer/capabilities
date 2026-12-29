@@ -1,5 +1,5 @@
 import semver from "semver";
-import { invalidDocumentUrl } from "./errors.js";
+import { httpStatus, invalidDocumentUrl, notModifiedWithoutCache } from "./errors.js";
 
 export { CapabilitiesError, type CapabilitiesErrorCode } from "./errors.js";
 
@@ -123,8 +123,8 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
   try {
     const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
     if (res.status === 304 && last) return last.capabilities;
-    if (res.status === 304) throw new Error(`Failed to load capabilities from ${url}: 304 with no cached copy`);
-    if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
+    if (res.status === 304) throw notModifiedWithoutCache(url);
+    if (!res.ok) throw httpStatus(url, res.status);
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
       capabilities: parseCapabilities(await res.json()),

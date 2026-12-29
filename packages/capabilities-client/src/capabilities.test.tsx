@@ -104,7 +104,21 @@ describe("loadCapabilities", () => {
   it("throws a clear error for 304 when nothing is cached", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(notModified());
 
-    await expect(loadCapabilities("https://304.test", { fetch: fetchMock })).rejects.toThrow("304 with no cached copy");
+    const error = await loadCapabilities("https://304.test", { fetch: fetchMock }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(CapabilitiesError);
+    expect(error.code).toBe("not_modified_without_cache");
+    expect(error.message).toContain("304 with no cached copy");
+  });
+
+  it("throws http_status without credentials in the message", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("down", { status: 503 }));
+
+    const error = await loadCapabilities("https://user:pass@cred.test", { fetch: fetchMock }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(CapabilitiesError);
+    expect(error.code).toBe("http_status");
+    expect(error.message).toContain("HTTP 503");
+    expect(error.message).not.toContain("user:pass");
+    expect(String(fetchMock.mock.calls[0][0])).not.toContain("user:pass");
   });
 
   it("rejects an aborting caller even when a cached copy exists", async () => {
