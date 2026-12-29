@@ -14,6 +14,9 @@ The service does not depend on the crate's internals.
 ## API
 
 The crate exposes `Capabilities`, which implements the `utoipa` `Modify` trait, and `is_valid_name`.
+`Capabilities::try_validate` returns `Result<(), ValidationError>` and does not panic.
+`Modify` panics with the same message as `ValidationError`'s `Display`.
+`try_validate` and `ValidationError` are not in the published 0.2.0. They ship in the next release.
 The rustdoc of the crate is the reference for the exact behavior, including checks and panics.
 
 ## Service wiring
