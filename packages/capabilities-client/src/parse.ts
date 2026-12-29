@@ -21,7 +21,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * Builds the capability set from an OpenAPI document. Pure, no I/O. `source` names the document in errors.
  * Throws when the document or `info` is not an object, or `paths` is present and not an object. */
 export function parseCapabilities(doc: unknown, source = "input"): Capabilities {
-  if (!isObject(doc)) throw new InvalidCapabilitiesDocument(source, "the document");
+  if (!isObject(doc)) throw new InvalidCapabilitiesDocument(source, "document");
   const { info, paths = {} } = doc;
   if (!isObject(info)) throw new InvalidCapabilitiesDocument(source, "info");
   if (!isObject(paths)) throw new InvalidCapabilitiesDocument(source, "paths");

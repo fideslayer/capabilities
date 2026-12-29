@@ -73,6 +73,17 @@ describe("parseCapabilities", () => {
     log.mockRestore();
   });
 
+  it("keeps a query in opts.path out of the logs", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({}));
+
+    await expect(loadCapabilities("https://query.test", { path: "spec?key=s3cret", fetch: fetchMock })).rejects.toThrow();
+    expect(fetchMock.mock.calls[0][0]).toBe("https://query.test/spec?key=s3cret");
+    const [, { url, error }] = log.mock.calls[0] as [string, { url: string; error: InvalidCapabilitiesDocument }];
+    expect([url, error.source, error.message].join()).not.toContain("s3cret");
+    log.mockRestore();
+  });
+
   it("compares versions by SemVer", () => {
     const caps = parseCapabilities(doc);
 

@@ -3,7 +3,7 @@ export class InvalidCapabilitiesDocument extends Error {
   override readonly name = "InvalidCapabilitiesDocument";
   constructor(
     readonly source: string,
-    readonly field: string,
+    readonly field: "document" | "info" | "paths",
   ) {
     super(`Invalid OpenAPI document from ${source}: ${field} is missing or not an object`);
   }

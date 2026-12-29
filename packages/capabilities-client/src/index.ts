@@ -56,6 +56,8 @@ export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promi
 
 async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
   const last = cache.get(url);
+  const { origin, pathname } = new URL(url);
+  const safeUrl = origin + pathname; // for logs and errors: opts.path can carry a secret query
   const headers: Record<string, string> = {};
   if (last?.etag) headers["If-None-Match"] = last.etag;
 
@@ -63,19 +65,19 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
   try {
     const res = await (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
     if (res.status === 304 && last) return last.capabilities;
-    if (res.status === 304) throw new Error(`Failed to load capabilities from ${url}: 304 with no cached copy`);
-    if (!res.ok) throw new Error(`Failed to load capabilities from ${url}: HTTP ${res.status}`);
+    if (res.status === 304) throw new Error(`Failed to load capabilities from ${safeUrl}: 304 with no cached copy`);
+    if (!res.ok) throw new Error(`Failed to load capabilities from ${safeUrl}: HTTP ${res.status}`);
     entry = {
       etag: res.headers.get("ETag") ?? undefined,
-      capabilities: parseCapabilities(await res.json(), url),
+      capabilities: parseCapabilities(await res.json(), safeUrl),
     };
   } catch (error) {
     if (opts.signal?.aborted) throw error;
     if (!last) {
-      console.error("capabilities load failed", { url, error });
+      console.error("capabilities load failed", { url: safeUrl, error });
       throw error;
     }
-    console.warn("capabilities refresh failed, serving cached copy", { url, error });
+    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error });
     return last.capabilities;
   }
 
