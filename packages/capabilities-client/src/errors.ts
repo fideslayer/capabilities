@@ -1,17 +1,33 @@
 /** Every error class and error message of this client lives in this file. */
+import { trace } from "@opentelemetry/api";
+
+/** Base of every error of this client. It writes itself to the console once, with the code that its message ends with. */
+export class CapabilitiesError extends Error {
+  /** The trace id of the active OpenTelemetry span, or a random code when no span is active. */
+  readonly traceCode: string;
+  constructor(problem: string, nextStep: string, options?: ErrorOptions) {
+    const span = trace.getActiveSpan()?.spanContext();
+    const code = span?.traceId ?? Math.random().toString(16).slice(2, 10);
+    super(`${problem}. ${nextStep} (code ${code})`, options);
+    this.traceCode = code;
+    console.error(this.message, { trace_id: code, span_id: span?.spanId, cause: options?.cause });
+  }
+}
 
 /** The step of a load that failed. */
 export type CapabilitiesLoadErrorKind = "network" | "http" | "not-modified" | "parse";
 
-const loadMessages: Record<CapabilitiesLoadErrorKind, (status?: number) => string> = {
-  network: () => "network error",
-  http: (status) => `HTTP ${status}`,
-  "not-modified": () => "304 with no cached copy",
-  parse: () => "invalid JSON",
+type Message = [problem: string, nextStep: string];
+
+const loadMessages: Record<CapabilitiesLoadErrorKind, (status?: number) => Message> = {
+  network: () => ["network error", "Check the connection and that the service is up"],
+  http: (status) => [`HTTP ${status}`, "Check the baseUrl and path, and that the service is up"],
+  "not-modified": () => ["304 with no cached copy", "Check that no proxy adds If-None-Match"],
+  parse: () => ["invalid JSON", "Check that the path points to the OpenAPI JSON document"],
 };
 
 /** A failed load of the OpenAPI document. An abort of the caller's signal is never wrapped in this class. */
-export class CapabilitiesLoadError extends Error {
+export class CapabilitiesLoadError extends CapabilitiesError {
   override readonly name = "CapabilitiesLoadError";
   /** The HTTP status, for the `http` and `not-modified` kinds. */
   readonly status: number | undefined;
@@ -22,7 +38,8 @@ export class CapabilitiesLoadError extends Error {
     readonly url: string,
     options: { status?: number; cause?: unknown } = {},
   ) {
-    super(`Failed to load capabilities from ${url}: ${loadMessages[kind](options.status)}`, { cause: options.cause });
+    const [problem, nextStep] = loadMessages[kind](options.status);
+    super(`Failed to load capabilities from ${url}: ${problem}`, nextStep, { cause: options.cause });
     this.status = options.status;
   }
 }
@@ -43,7 +60,7 @@ export async function loadStep<T>(
 }
 
 /** The document is not a usable OpenAPI document. */
-export class InvalidCapabilitiesDocument extends Error {
+export class InvalidCapabilitiesDocument extends CapabilitiesError {
   override readonly name = "InvalidCapabilitiesDocument";
   constructor(
     /** The `source` of `parseCapabilities`. From `loadCapabilities`, the document URL without its query. */
@@ -52,6 +69,17 @@ export class InvalidCapabilitiesDocument extends Error {
     readonly field: "document" | "info" | "paths",
   ) {
     const problem = field === "paths" ? "is not an object" : "is missing or not an object";
-    super(`Invalid OpenAPI document from ${source}: ${field} ${problem}`);
+    super(
+      `Invalid OpenAPI document from ${source}: ${field} ${problem}`,
+      "Serve an OpenAPI object with an info object, and paths as an object or not at all",
+    );
+  }
+}
+
+/** `baseUrl` or `path` does not make a URL. The values are not in the message: they can carry a secret. */
+export class InvalidBaseUrl extends CapabilitiesError {
+  override readonly name = "InvalidBaseUrl";
+  constructor() {
+    super("Invalid capabilities URL", "Pass an absolute baseUrl, for example https://api.example.com");
   }
 }

@@ -1,8 +1,8 @@
-import { trace } from "@opentelemetry/api";
-import { CapabilitiesLoadError, InvalidCapabilitiesDocument, loadStep, type CapabilitiesLoadErrorKind } from "./errors.js";
+import { CapabilitiesLoadError, InvalidBaseUrl, loadStep } from "./errors.js";
 import { parseCapabilities, type Capabilities } from "./parse.js";
 export { parseCapabilities, type Capabilities };
-export { CapabilitiesLoadError, InvalidCapabilitiesDocument, type CapabilitiesLoadErrorKind };
+export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument } from "./errors.js";
+export type { CapabilitiesLoadErrorKind } from "./errors.js";
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
@@ -26,12 +26,16 @@ const inflight = new Map<string, Promise<Capabilities>>();
  * The base credentials, query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
-  const base = new URL(baseUrl);
-  base.username = base.password = ""; // the URL is logged
-  base.search = "";
-  base.hash = "";
-  if (!base.pathname.endsWith("/")) base.pathname += "/";
-  return new URL(path.replace(/^\/+/, ""), base).toString();
+  try {
+    const base = new URL(baseUrl);
+    base.username = base.password = ""; // the URL is logged
+    base.search = "";
+    base.hash = "";
+    if (!base.pathname.endsWith("/")) base.pathname += "/";
+    return new URL(path.replace(/^\/+/, ""), base).toString();
+  } catch {
+    throw new InvalidBaseUrl(); // no cause: it can hold the raw input
+  }
 }
 
 /** Returns the cached capabilities of `baseUrl`, or undefined. No I/O. */
@@ -56,9 +60,6 @@ export function loadCapabilities(baseUrl: string, opts: LoadOptions = {}): Promi
   return request;
 }
 
-// Links a log line to the caller's trace. Adds nothing when no span is active.
-const traceIds = (span = trace.getActiveSpan()?.spanContext()) => span && { trace_id: span.traceId, span_id: span.spanId };
-
 async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabilities> {
   const last = cache.get(url);
   const { origin, pathname } = new URL(url);
@@ -80,11 +81,8 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
     };
   } catch (error) {
     if (opts.signal?.aborted) throw error;
-    if (!last) {
-      console.error("capabilities load failed", { url: safeUrl, error, ...traceIds() });
-      throw error;
-    }
-    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error, ...traceIds() });
+    if (!last) throw error; // the error logged itself
+    console.warn("capabilities refresh failed, serving cached copy", { url: safeUrl, error });
     return last.capabilities;
   }
 

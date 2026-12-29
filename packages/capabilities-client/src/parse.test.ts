@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { documentUrl, loadCapabilities } from "./index.js";
+import { cachedCapabilities, documentUrl, InvalidBaseUrl, loadCapabilities } from "./index.js";
 import { InvalidCapabilitiesDocument } from "./errors.js";
 import { parseCapabilities } from "./parse.js";
 import { doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
@@ -53,10 +53,8 @@ describe("parseCapabilities", () => {
     await expect(loadCapabilities("https://bad.test", { fetch: fetchMock })).rejects.toThrow(
       "from https://bad.test/api-docs/openapi.json: info is missing",
     );
-    expect(log).toHaveBeenCalledWith("capabilities load failed", {
-      url: "https://bad.test/api-docs/openapi.json",
-      error: expect.any(InvalidCapabilitiesDocument),
-    });
+    const message = expect.stringContaining("from https://bad.test/api-docs/openapi.json: info is missing");
+    expect(log).toHaveBeenCalledWith(message, expect.objectContaining({ trace_id: expect.any(String) }));
     log.mockRestore();
   });
 
@@ -79,9 +77,12 @@ describe("parseCapabilities", () => {
 
     await expect(loadCapabilities("https://query.test", { path: "spec?key=s3cret", fetch: fetchMock })).rejects.toThrow();
     expect(fetchMock.mock.calls[0][0]).toBe("https://query.test/spec?key=s3cret");
-    const [, { url, error }] = log.mock.calls[0] as [string, { url: string; error: InvalidCapabilitiesDocument }];
-    expect([url, error.source, error.message].join()).not.toContain("s3cret");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("s3cret");
     log.mockRestore();
+  });
+
+  it("throws InvalidBaseUrl without the value", () => {
+    expect(() => cachedCapabilities("s3cret")).toThrow(InvalidBaseUrl);
   });
 
   it("compares versions by SemVer", () => {
