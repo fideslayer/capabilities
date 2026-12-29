@@ -61,6 +61,8 @@ sequenceDiagram
 ## Rules
 
 - A capability name is lowercase letters and digits in words joined by single hyphens. Example: `v2-export`.
+- The pattern `^[a-z0-9]+(-[a-z0-9]+)*$` applies to `x-capabilities` names only, not to `operationId`. It matches the whole name, ASCII only.
+- This page is the one definition of the rule. The Rust crate `capabilities-manifest` implements it, and every client must follow it.
 - An `operationId` is never reused for a different behavior.
 - A capability name is never reused for a different behavior.
 - A service removes a capability only in a new major version.
