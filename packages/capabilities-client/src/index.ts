@@ -1,4 +1,7 @@
 import semver from "semver";
+import { CapabilitiesError, INVALID_BASE_URL_MESSAGE } from "./errors.js";
+
+export { CapabilitiesError, type CapabilitiesErrorCode } from "./errors.js";
 
 export interface Capabilities {
   /** The service SemVer from `info.version`, or undefined when missing. */
@@ -27,6 +30,8 @@ const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch"
 const cache = new Map<string, CacheEntry>();
 // Concurrent calls for one URL share a request, so many gated components cost one fetch.
 const inflight = new Map<string, Promise<Capabilities>>();
+// A React render calls documentUrl again and again. A flag, not the URL, so no credentials are kept.
+let loggedInvalidBaseUrl = false;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -70,15 +75,17 @@ export function parseCapabilities(doc: unknown): Capabilities {
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
  * The base query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
- * An invalid `baseUrl` logs one fixed line to `console.error` (never the URL or the error), then rethrows.
+ * An invalid `baseUrl` throws {@link CapabilitiesError} with code `invalid_base_url`.
+ * The first such failure also logs its message to `console.error`.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
   let base: URL;
   try {
     base = new URL(baseUrl);
-  } catch (error) {
-    console.error("capabilities load failed: invalid base URL");
-    throw error;
+  } catch {
+    if (!loggedInvalidBaseUrl) console.error(INVALID_BASE_URL_MESSAGE);
+    loggedInvalidBaseUrl = true;
+    throw new CapabilitiesError("invalid_base_url", INVALID_BASE_URL_MESSAGE);
   }
   base.search = "";
   base.hash = "";
@@ -136,4 +143,5 @@ async function fetchCapabilities(url: string, opts: LoadOptions): Promise<Capabi
 export function clearCapabilitiesCache(): void {
   cache.clear();
   inflight.clear();
+  loggedInvalidBaseUrl = false;
 }

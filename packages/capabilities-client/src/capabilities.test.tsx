@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { clearCapabilitiesCache, documentUrl, loadCapabilities, parseCapabilities } from "./index.js";
+import { CapabilitiesError, clearCapabilitiesCache, documentUrl, loadCapabilities, parseCapabilities } from "./index.js";
 import { RequiresCapability, useCapabilities } from "./react.js";
 
 const doc = {
@@ -139,12 +139,30 @@ describe("documentUrl", () => {
     expect(documentUrl("https://host.test/registry", "//other.test/x")).toBe("https://host.test/registry/other.test/x");
   });
 
-  it("throws and logs once without credentials for an invalid base URL", () => {
+  it("throws a typed error and logs once without credentials for an invalid base URL", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(() => documentUrl("https://user:secret@")).toThrow();
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
-    log.mockRestore();
+    try {
+      const fail = (): unknown => {
+        try {
+          return documentUrl("https://user:secret@");
+        } catch (error) {
+          return error;
+        }
+      };
+      const errors = [fail(), fail()];
+      expect(errors[0]).toBeInstanceOf(CapabilitiesError);
+      expect(errors[0]).toMatchObject({ code: "invalid_base_url" });
+      expect(log).toHaveBeenCalledTimes(1);
+      // Expands errors, so non-enumerable fields (message, stack, cause) are checked too.
+      const seen = JSON.stringify([errors, log.mock.calls], (_key, value: unknown) =>
+        value instanceof Error
+          ? Object.fromEntries(Object.getOwnPropertyNames(value).map((name) => [name, Reflect.get(value, name)]))
+          : value,
+      );
+      expect(seen).not.toContain("secret");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
