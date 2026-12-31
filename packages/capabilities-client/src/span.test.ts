@@ -1,18 +1,20 @@
-import { propagation, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { context, propagation, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allowTraceHeaders, clearCapabilitiesCache, loadCapabilities } from "./index.js";
 import { abortAwareFetch, doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
-import { fakePropagator, fakeTracer, SPAN_ID, TRACE_ID } from "./test-support/span.test.helpers.js";
+import { fakePropagator, fakeTracer, SPAN_ID, TRACE_ID, useAsyncLocalStorageContext } from "./test-support/span.test.helpers.js";
 
 beforeEach(() => {
   clearCapabilitiesCache();
   allowTraceHeaders([]);
+  useAsyncLocalStorageContext();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   propagation.disable();
+  context.disable();
 });
 
 describe("request span", () => {

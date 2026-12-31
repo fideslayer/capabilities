@@ -1,4 +1,5 @@
-import { trace, type TextMapPropagator, type Tracer } from "@opentelemetry/api";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { context, ROOT_CONTEXT, trace, type Context, type TextMapPropagator, type Tracer } from "@opentelemetry/api";
 import { vi, type Mock } from "vitest";
 
 export const TRACE_ID = "1".repeat(32);
@@ -41,3 +42,23 @@ export const fakePropagator: TextMapPropagator = {
   extract: (ctx) => ctx,
   fields: () => ["traceparent"],
 };
+
+/**
+ * Registers a context manager that keeps the active context in AsyncLocalStorage, like
+ * the one the OpenTelemetry SDK registers. Tests need it to activate a span the way a
+ * real app does, across awaits.
+ */
+export function useAsyncLocalStorageContext(): void {
+  const storage = new AsyncLocalStorage<Context>();
+  context.setGlobalContextManager({
+    active: () => storage.getStore() ?? ROOT_CONTEXT,
+    with: (ctx, fn, thisArg, ...args) => storage.run(ctx, fn, thisArg, ...args),
+    bind: (ctx, target) => storage.run(ctx, () => target),
+    enable() {
+      return this;
+    },
+    disable() {
+      return this;
+    },
+  });
+}

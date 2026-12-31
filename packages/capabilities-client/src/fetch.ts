@@ -1,4 +1,5 @@
-import { CapabilitiesLoadError, loadStep, REFRESH_FAILED_MESSAGE, toCapabilitiesError } from "./errors.js";
+import { context, trace } from "@opentelemetry/api";
+import { CapabilitiesError, CapabilitiesLoadError, loadStep, REFRESH_FAILED_MESSAGE, toCapabilitiesError } from "./errors.js";
 import type { LoadOptions } from "./index.js";
 import { readCapabilities, type Capabilities } from "./parse.js";
 import { report } from "./report.js";
@@ -24,8 +25,10 @@ export async function fetchCapabilities(url: string, opts: LoadOptions): Promise
   if (last?.etag) headers["If-None-Match"] = last.etag;
   const span = startRequestSpan(url, headers);
 
-  try {
-    let entry: CacheEntry;
+  // The request span is active for the whole load: an error of this client takes its
+  // trace code, report() records on it, and an app's own fetch instrumentation sees it
+  // instead of starting a second client span for the same request.
+  const load = async (): Promise<Capabilities> => {
     try {
       const request = () => (opts.fetch ?? fetch)(url, { headers, signal: opts.signal });
       const res = await loadStep("network", safeUrl, opts.signal, request);
@@ -34,23 +37,28 @@ export async function fetchCapabilities(url: string, opts: LoadOptions): Promise
       if (res.status === 304) throw new CapabilitiesLoadError("not-modified", safeUrl, { status: 304 });
       if (!res.ok) throw new CapabilitiesLoadError("http", safeUrl, { status: res.status });
       const body: unknown = await loadStep("parse", safeUrl, opts.signal, () => res.json());
-      entry = {
+      const entry: CacheEntry = {
         etag: res.headers.get("ETag") ?? undefined,
         capabilities: readCapabilities(body, safeUrl),
       };
+      cache.set(url, entry);
+      return entry.capabilities;
     } catch (error) {
       if (opts.signal?.aborted) throw error;
       const failure = toCapabilitiesError(error);
+      // report() records the failure on the active request span.
       if (!last) throw report(failure);
       report(failure, "warn", REFRESH_FAILED_MESSAGE);
-      markFailed(span, failure);
       return last.capabilities;
     }
+  };
 
-    cache.set(url, entry);
-    return entry.capabilities;
+  try {
+    return await context.with(trace.setSpan(context.active(), span), load);
   } catch (error) {
-    markFailed(span, error);
+    // report() already recorded a failure of this client on the active request span.
+    // An abort and anything else that escapes gets its status here.
+    if (!(error instanceof CapabilitiesError)) markFailed(span, error);
     throw error;
   } finally {
     span.end();
