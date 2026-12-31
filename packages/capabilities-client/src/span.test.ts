@@ -1,10 +1,13 @@
 import { propagation, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCapabilitiesCache, loadCapabilities } from "./index.js";
+import { allowTraceHeaders, clearCapabilitiesCache, loadCapabilities } from "./index.js";
 import { abortAwareFetch, doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
 import { fakePropagator, fakeTracer, SPAN_ID, TRACE_ID } from "./test-support/span.test.helpers.js";
 
-beforeEach(() => clearCapabilitiesCache());
+beforeEach(() => {
+  clearCapabilitiesCache();
+  allowTraceHeaders([]);
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -70,11 +73,22 @@ describe("request span", () => {
   it("injects the trace context of the request span into the headers", async () => {
     fakeTracer();
     propagation.setGlobalPropagator(fakePropagator);
+    allowTraceHeaders(["https://inject.test"]);
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc));
 
     await loadCapabilities("https://inject.test", { fetch: fetchMock });
 
     expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-01` });
+  });
+
+  it("sends no trace headers to an origin that is not allow-listed", async () => {
+    fakeTracer();
+    propagation.setGlobalPropagator(fakePropagator);
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc));
+
+    await loadCapabilities("https://other-origin.test", { fetch: fetchMock });
+
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({});
   });
 
   it("loads a document of 120 operations with one request", async () => {

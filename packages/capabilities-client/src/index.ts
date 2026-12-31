@@ -5,6 +5,7 @@ import { report } from "./report.js";
 export { parseCapabilities, type Capabilities };
 export { CapabilitiesError, CapabilitiesLoadError, InvalidBaseUrl, InvalidCapabilitiesDocument, UnknownCapabilitiesError } from "./errors.js";
 export type { CapabilitiesLoadErrorKind } from "./errors.js";
+export { allowTraceHeaders } from "./span.js";
 
 export interface LoadOptions {
   /** Path of the OpenAPI document, relative to the base URL. */
