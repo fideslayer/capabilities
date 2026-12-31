@@ -1,7 +1,7 @@
 import { context, propagation, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allowTraceHeaders, clearCapabilitiesCache, loadCapabilities } from "./index.js";
-import { abortAwareFetch, doc, jsonResponse } from "./test-support/fixtures.test.helpers.js";
+import { abortAwareFetch, doc, jsonResponse, notModified } from "./test-support/fixtures.test.helpers.js";
 import { fakePropagator, fakeTracer, SPAN_ID, TRACE_ID, useAsyncLocalStorageContext } from "./test-support/span.test.helpers.js";
 
 beforeEach(() => {
@@ -93,14 +93,27 @@ describe("request span", () => {
     expect(fetchMock.mock.calls[0][1]?.headers).toEqual({});
   });
 
-  it("loads a document of 120 operations with one request", async () => {
-    const paths = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`/items/${i}`, { get: { operationId: `op${i}` } }]));
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ...doc, paths }));
+  it("keeps the span without an error status when 304 serves the cached copy", async () => {
+    const { spans } = fakeTracer();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(doc, '"v1"'));
+    fetchMock.mockResolvedValueOnce(notModified());
 
-    const caps = await loadCapabilities("https://many.test", { fetch: fetchMock });
+    const first = await loadCapabilities("https://304-span.test", { fetch: fetchMock });
+    expect(await loadCapabilities("https://304-span.test", { fetch: fetchMock })).toBe(first);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(caps.has("op0")).toBe(true);
-    expect(caps.has("op119")).toBe(true);
+    expect(spans[1].setAttribute).toHaveBeenCalledWith("http.response.status_code", 304);
+    expect(spans[1].setStatus).not.toHaveBeenCalled();
+    expect(spans[1].end).toHaveBeenCalledOnce();
+  });
+
+  it("records the parse failure on the span", async () => {
+    const { spans } = fakeTracer();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("<html>"));
+
+    await expect(loadCapabilities("https://parse-span.test", { fetch: fetchMock })).rejects.toMatchObject({ kind: "parse" });
+
+    expect(spans[0].setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR, message: expect.stringContaining("invalid JSON") });
+    expect(spans[0].recordException).toHaveBeenCalledWith(expect.objectContaining({ kind: "parse" }));
+    expect(spans[0].end).toHaveBeenCalledOnce();
   });
 });

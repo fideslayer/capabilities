@@ -97,4 +97,15 @@ describe("loadCapabilities", () => {
 
     await expect(loadCapabilities("https://abort-cached.test", opts)).rejects.toThrow("aborted");
   });
+
+  it("loads a document of 120 operations with one request", async () => {
+    const paths = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`/items/${i}`, { get: { operationId: `op${i}` } }]));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ...doc, paths }));
+
+    const caps = await loadCapabilities("https://many.test", { fetch: fetchMock });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(caps.has("op0")).toBe(true);
+    expect(caps.has("op119")).toBe(true);
+  });
 });
