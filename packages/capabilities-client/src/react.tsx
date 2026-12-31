@@ -9,12 +9,18 @@ export interface CapabilitiesState {
 }
 
 // Starts from the cached value, so a remount does not show loading again.
+// cachedCapabilities throws InvalidBaseUrl synchronously, during render: React does not
+// put it in `error`.
 const initialState = (baseUrl: string): CapabilitiesState => {
   const capabilities = cachedCapabilities(baseUrl);
   return { capabilities, error: undefined, loading: capabilities === undefined };
 };
 
-/** Loads the capabilities of `baseUrl`. Ignores results after unmount or a `baseUrl` change. */
+/**
+ * Loads the capabilities of `baseUrl`. Ignores results after unmount or a `baseUrl` change.
+ * A load failure lands in `error`, wrapped by `toCapabilitiesError`. It passes no signal,
+ * so it never aborts.
+ */
 export function useCapabilities(baseUrl: string): CapabilitiesState {
   const [state, setState] = useState<CapabilitiesState>(() => initialState(baseUrl));
 
