@@ -91,6 +91,9 @@ export class UnknownCapabilitiesError extends CapabilitiesError {
   }
 }
 
+/** The warning for a failed refresh that serves the cached copy. */
+export const REFRESH_FAILED_MESSAGE = "capabilities refresh failed, serving cached copy";
+
 /** Keeps an error of this client as it is, and wraps any other value. */
 export const toCapabilitiesError = (value: unknown): CapabilitiesError =>
   value instanceof CapabilitiesError ? value : new UnknownCapabilitiesError(value);
