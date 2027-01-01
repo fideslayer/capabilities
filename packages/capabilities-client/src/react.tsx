@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { toCapabilitiesError, type CapabilitiesError } from "./errors.js";
 import { cachedCapabilities, loadCapabilities, type Capabilities } from "./index.js";
 
 export interface CapabilitiesState {
   capabilities: Capabilities | undefined;
-  error: Error | undefined;
+  error: CapabilitiesError | undefined;
   loading: boolean;
 }
 
@@ -28,7 +29,7 @@ export function useCapabilities(baseUrl: string): CapabilitiesState {
         if (active) {
           setState({
             capabilities: undefined,
-            error: error instanceof Error ? error : new Error(String(error)),
+            error: toCapabilitiesError(error),
             loading: false,
           });
         }

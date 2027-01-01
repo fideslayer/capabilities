@@ -1,0 +1,23 @@
+rules:
+  - pattern: "**/*.rs"
+    error: 100
+  - pattern: "**/*.ts"
+    error: 100
+  - pattern: "**/*.tsx"
+    error: 100
+  - pattern: "**/*.js"
+    error: 100
+  - pattern: "**/*.mjs"
+    error: 100
+  - pattern: "**/*.py"
+    error: 100
+  - pattern: "**/*.sh"
+    error: 100
+  - pattern: "**/*.css"
+    error: 100
+exclude:
+  - "target/**"
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "Cargo.lock"
+  - "**/pnpm-lock.yaml"
