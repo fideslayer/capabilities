@@ -27,6 +27,9 @@ Options:
 - `path`: default `/api-docs/openapi.json`. It resolves under `baseUrl` and keeps the base path. Leading slashes are ignored, so `//host/x` resolves to `host/x` under `baseUrl`.
 - `fetch` and `signal`: passing either one turns off request sharing. That call makes its own request. An aborted `signal` rejects, even when a cached copy exists.
 
+Errors are `CapabilitiesError` subclasses: `InvalidBaseUrl` (thrown synchronously), `CapabilitiesLoadError` (a failed load), `InvalidCapabilitiesDocument` and `UnknownCapabilitiesError`. The full table is in [docs/npm-package.md](../../docs/npm-package.md).
+Username and password are removed from the document URL, so error messages never hold them.
+
 
 ## React usage
 

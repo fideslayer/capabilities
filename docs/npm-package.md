@@ -46,6 +46,7 @@ Every class above, except the abort error, extends `CapabilitiesError`. Its mess
 `traceCode` is the trace id of the active OpenTelemetry span, or a random code. Each error is written once to the console with that code, and is recorded on the active span with status error.
 An error that a cached copy hides is a `console.warn`. All others are a `console.error`.
 Every error class and message of the client is in `packages/capabilities-client/src/errors.ts`.
+The document URL drops any username and password, from the base and from an absolute `path`, so error messages and custom `fetch` calls never receive them.
 
 ## React adapter
 

@@ -24,16 +24,17 @@ const inflight = new Map<string, Promise<Capabilities>>();
 /**
  * Resolves the document path under `baseUrl`, keeping any path prefix:
  * `https://host/registry` + `/api-docs/openapi.json` -> `https://host/registry/api-docs/openapi.json`.
- * The base credentials, query and fragment are dropped. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
+ * The credentials, query and fragment of the base and of an absolute `path` are dropped, so no error message or custom `fetch` call holds them. Leading slashes in `path` are ignored, so `//host/x` resolves to `host/x` under the base.
  */
 export function documentUrl(baseUrl: string, path = "/api-docs/openapi.json"): string {
   try {
     const base = new URL(baseUrl);
     base.username = base.password = ""; // the URL is logged
-    base.search = "";
-    base.hash = "";
+    base.search = base.hash = "";
     if (!base.pathname.endsWith("/")) base.pathname += "/";
-    return new URL(path.replace(/^\/+/, ""), base).toString();
+    const url = new URL(path.replace(/^\/+/, ""), base);
+    url.username = url.password = ""; // an absolute path can carry credentials
+    return url.toString();
   } catch {
     throw report(new InvalidBaseUrl()); // no cause: it can hold the raw input
   }

@@ -17,6 +17,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("loadCapabilities", () => {
+  it("loads a document with 150 operations in one request", async () => {
+    const paths = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`/items/${i}`, { get: { operationId: `op${i}` } }]));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ ...doc, paths }));
+    const caps = await loadCapabilities("https://large.test", { fetch: fetchMock });
+    expect(caps.has("op0")).toBe(true);
+    expect(caps.has("op149")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("react adapter", () => {
   it("useCapabilities reports loading, then the capabilities", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(doc)));
