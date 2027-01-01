@@ -49,3 +49,45 @@ fn panics_on_invalid_version() {
         .with_version("2.4")
         .modify(&mut ApiDoc::openapi());
 }
+
+#[test]
+fn try_validate_accepts_valid_input() {
+    let caps = Capabilities::new(&["scoped-token"]).with_version("2.4.0");
+    assert_eq!(caps.try_validate(), Ok(()));
+}
+
+#[test]
+fn try_validate_reports_invalid_name() {
+    let caps = Capabilities::new(&["ok-name", "Bad_Name"]);
+    assert_eq!(
+        caps.try_validate(),
+        Err(ValidationError::InvalidName { name: "Bad_Name" })
+    );
+}
+
+#[test]
+fn try_validate_reports_invalid_version() {
+    let caps = Capabilities::new(&[]).with_version("2.4");
+    assert_eq!(
+        caps.try_validate(),
+        Err(ValidationError::InvalidVersion { version: "2.4" })
+    );
+}
+
+#[test]
+fn try_validate_checks_names_before_version() {
+    let caps = Capabilities::new(&["Bad"]).with_version("2.4");
+    assert_eq!(
+        caps.try_validate(),
+        Err(ValidationError::InvalidName { name: "Bad" })
+    );
+}
+
+#[test]
+fn validation_error_messages_name_the_value() {
+    let name = ValidationError::InvalidName { name: "Bad_Name" };
+    let version = ValidationError::InvalidVersion { version: "2.4" };
+    assert_eq!(name.to_string(), r#"invalid capability name "Bad_Name""#);
+    assert_eq!(version.to_string(), r#"invalid SemVer version "2.4""#);
+    let _: &dyn std::error::Error = &name;
+}

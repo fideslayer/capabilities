@@ -30,4 +30,7 @@ struct ApiDoc;
 
 Call `env!` in the service crate, so the version is the service version.
 
+To check a name or version without panicking, call `try_validate()`. It returns a `ValidationError`.
+`try_validate` and `ValidationError` are not in the published 0.2.0. They ship in the next release.
+
 See [docs/contract.md](https://github.com/fideslayer/capabilities/blob/main/docs/contract.md) for the document contract.

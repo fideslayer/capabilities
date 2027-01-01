@@ -1,5 +1,8 @@
 #![doc = include_str!("../README.md")]
 
+mod error;
+
+pub use error::ValidationError;
 use utoipa::openapi::extensions::{Extensions, ExtensionsBuilder};
 use utoipa::openapi::OpenApi;
 use utoipa::Modify;
@@ -10,9 +13,10 @@ use utoipa::Modify;
 /// sorted and deduplicated, and replaces any existing `x-capabilities`.
 /// If a version is set, it also writes `info.version`.
 ///
-/// The modifier asserts in every build, not only in debug builds, that each name passes
-/// [`is_valid_name`] and that the version is SemVer. A failed assert panics when the
+/// The modifier panics in every build, not only in debug builds, if each name does not pass
+/// [`is_valid_name`] or the version is not SemVer. A panic happens when the
 /// document is built, so build the document once at startup.
+/// Use [`Capabilities::try_validate`] to check without panicking.
 pub struct Capabilities {
     names: &'static [&'static str],
     version: Option<&'static str>,
@@ -34,6 +38,18 @@ impl Capabilities {
         self.version = Some(version);
         self
     }
+
+    /// Checks the names, then the version, and returns the first problem without panicking.
+    pub fn try_validate(&self) -> Result<(), ValidationError> {
+        if let Some(&name) = self.names.iter().find(|name| !is_valid_name(name)) {
+            return Err(ValidationError::InvalidName { name });
+        }
+        if let Some(version) = self.version {
+            semver::Version::parse(version)
+                .map_err(|_| ValidationError::InvalidVersion { version })?;
+        }
+        Ok(())
+    }
 }
 
 /// Returns true for lowercase letters and digits in words joined by single hyphens, such as `scoped-token` or `v2-export`.
@@ -49,16 +65,10 @@ pub fn is_valid_name(name: &str) -> bool {
 
 impl Modify for Capabilities {
     fn modify(&self, openapi: &mut OpenApi) {
-        assert!(
-            self.names.iter().all(|name| is_valid_name(name)),
-            "invalid capability name in {:?}",
-            self.names
-        );
+        if let Err(err) = self.try_validate() {
+            panic!("{err}");
+        }
         if let Some(version) = self.version {
-            assert!(
-                semver::Version::parse(version).is_ok(),
-                "invalid SemVer version {version:?}"
-            );
             openapi.info.version = version.to_owned();
         }
         let mut names = self.names.to_vec();
