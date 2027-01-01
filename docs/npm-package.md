@@ -28,6 +28,7 @@ clearCapabilitiesCache(): void;                // empties the cache (tests)
 
 `loadCapabilities` reads `/api-docs/openapi.json` by default.
 Passing `fetch` or `signal` turns off request sharing for that call.
+Credentials in `baseUrl` are dropped and never appear in errors.
 
 ## Errors
 
@@ -62,5 +63,6 @@ const { capabilities, error, loading } = useCapabilities(baseUrl);
 
 - `useCapabilities(baseUrl)` returns `{ capabilities, error, loading }`. It starts from the cached value, so `loading` is false on mount when a copy is cached. It ignores results after unmount or a `baseUrl` change.
 - `<RequiresCapability>` accepts `cap`, `operation`, and `minVersion`. It renders children only when all given requirements are met.
+- `<RequiresCapability>` accepts an optional `onError(error)`, called once per load error. An invalid `baseUrl` gives `InvalidBaseUrl` and sends no request.
 - Otherwise, and while loading, it renders the `fallback` prop (default `null`).
 - The package provides no visual styles.
