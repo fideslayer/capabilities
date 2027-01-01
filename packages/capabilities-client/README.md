@@ -28,6 +28,9 @@ Options:
 - `fetch` and `signal`: passing either one turns off request sharing. That call makes its own request. An aborted `signal` rejects, even when a cached copy exists.
 - Credentials in `baseUrl` (`user:pass@`) are dropped. They never reach the request URL or error messages.
 
+Errors are `CapabilitiesError` subclasses: `InvalidBaseUrl` (thrown synchronously), `CapabilitiesLoadError` (a failed load), `InvalidCapabilitiesDocument` and `UnknownCapabilitiesError`. The full table is in [docs/npm-package.md](../../docs/npm-package.md).
+Username and password are removed from the document URL, so error messages never hold them.
+
 
 ## React usage
 
@@ -49,7 +52,7 @@ function Status() {
 ```
 
 `RequiresCapability` accepts `cap`, `operation`, and `minVersion`. It renders children only when every given requirement is met. Otherwise it renders `fallback` (default `null`), including while loading.
-`onError` (optional) receives a load error once. An invalid `baseUrl` gives the error `capabilities load failed: invalid base URL` and sends no request.
+`onError` (optional) receives a load error once. An invalid `baseUrl` gives `InvalidBaseUrl` and sends no request.
 
 The package provides no styles and no UI text.
 

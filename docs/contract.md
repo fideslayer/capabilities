@@ -64,3 +64,6 @@ sequenceDiagram
 - An `operationId` is never reused for a different behavior.
 - A capability name is never reused for a different behavior.
 - A service removes a capability only in a new major version.
+- The document is an object, and `info` is an object.
+- `paths` may be missing. When present, it is an object.
+- `capabilities-manifest` writes a document that meets these two rules. `capabilities-client` rejects a document that breaks them.

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { InvalidBaseUrl, toCapabilitiesError, type CapabilitiesError } from "./errors.js";
 import { cachedCapabilities, loadCapabilities, type Capabilities } from "./index.js";
 
 export interface CapabilitiesState {
   capabilities: Capabilities | undefined;
-  error: Error | undefined;
+  error: CapabilitiesError | undefined;
   loading: boolean;
 }
 
 // One shared instance: a new Error per effect run would make onError fire again.
-const invalidBaseUrl = new Error("capabilities load failed: invalid base URL");
+const invalidBaseUrl = new InvalidBaseUrl();
 
 // Starts from the cached value, so a remount does not show loading again.
 const initialState = (baseUrl: string): CapabilitiesState => {
@@ -38,7 +39,7 @@ export function useCapabilities(baseUrl: string): CapabilitiesState {
         if (active) {
           setState({
             capabilities: undefined,
-            error: error instanceof Error ? error : new Error(String(error)),
+            error: toCapabilitiesError(error),
             loading: false,
           });
         }
